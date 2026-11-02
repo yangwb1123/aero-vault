@@ -3,6 +3,7 @@ package rest
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -1724,6 +1725,62 @@ func TestThumbnailMidDecodeStorageError(t *testing.T) {
 	}
 }
 
+func thumbnailTestFixtureRepository(t *testing.T, repo repository.Repository) {
+	t.Helper()
+	// LIFO: request cleanup, repository Close, then this closed-state observer.
+	t.Cleanup(func() {
+		// Obtain database/sql's unexported sentinel by identity, not error text.
+		// This reference handle is closed before any connection or migration.
+		reference, err := sql.Open("sqlite", "")
+		if err != nil {
+			t.Errorf("thumbnail fixture closed-state reference: %v", err)
+		} else if err := reference.Close(); err != nil {
+			t.Errorf("thumbnail fixture reference Close: %v", err)
+		} else {
+			closedErr := reference.PingContext(context.Background())
+			pingErr := repo.Ping(context.Background())
+			if closedErr != nil && errors.Is(pingErr, closedErr) {
+				t.Logf("thumbnail fixture closed after Close: Ping=%v", pingErr)
+				return
+			}
+			t.Errorf("thumbnail fixture missing Close: Ping=%v; want database/sql closed sentinel %v", pingErr, closedErr)
+		}
+		// Record the failure before releasing a deliberately broken fixture.
+		if err := repo.Close(); err != nil {
+			t.Errorf("thumbnail fixture fallback Close: %v", err)
+		}
+	})
+	t.Cleanup(func() {
+		if err := repo.Close(); err != nil {
+			t.Errorf("thumbnail fixture Close: %v", err)
+		} else {
+			t.Log("thumbnail fixture repository Close completed")
+		}
+	})
+}
+
+func thumbnailTestFixtureWorker(t *testing.T, cancel context.CancelFunc, release chan struct{}, done <-chan struct{}) {
+	t.Helper()
+	t.Cleanup(func() {
+		cancel()
+		if release != nil {
+			select {
+			case <-release:
+			default:
+				close(release)
+			}
+		}
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			t.Error("thumbnail fixture request worker did not join before Close")
+			// Never close its database early; the original package alarm still applies.
+			<-done
+		}
+		t.Log("thumbnail fixture request worker joined before Close")
+	})
+}
+
 // TestThumbnailMidDecodeCancelWritesNothing pins the client-disconnect path
 // (AC-3): a cancel that fires while the storage stream is read inside the
 // decode section must make the handler return without writing anything — no
@@ -1735,6 +1792,7 @@ func TestThumbnailMidDecodeCancelWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+	thumbnailTestFixtureRepository(t, repo)
 	if err := repo.Migrate(context.Background()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -1757,6 +1815,7 @@ func TestThumbnailMidDecodeCancelWritesNothing(t *testing.T) {
 	rq := httptest.NewRequest("GET", "/v1/files/img.png/thumbnail?w=32&h=32", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
+	thumbnailTestFixtureWorker(t, cancel, nil, done)
 	go func() {
 		r.ServeHTTP(rec, rq)
 		close(done)
@@ -1804,6 +1863,7 @@ func TestThumbnailMidDecodePostReadCancelWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+	thumbnailTestFixtureRepository(t, repo)
 	if err := repo.Migrate(context.Background()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -1831,6 +1891,7 @@ func TestThumbnailMidDecodePostReadCancelWritesNothing(t *testing.T) {
 	rq := httptest.NewRequest("GET", "/v1/files/img.png/thumbnail?w=32&h=32", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
+	thumbnailTestFixtureWorker(t, cancel, release, done)
 	go func() {
 		r.ServeHTTP(rec, rq)
 		close(done)
@@ -1874,6 +1935,7 @@ func TestThumbnailMidDecodePostReadDeadlineIs504(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
+	thumbnailTestFixtureRepository(t, repo)
 	if err := repo.Migrate(context.Background()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
@@ -1901,6 +1963,7 @@ func TestThumbnailMidDecodePostReadDeadlineIs504(t *testing.T) {
 	rq := httptest.NewRequest("GET", "/v1/files/img.png/thumbnail?w=32&h=32", nil).WithContext(ctx)
 	rec := httptest.NewRecorder()
 	done := make(chan struct{})
+	thumbnailTestFixtureWorker(t, cancel, release, done)
 	go func() {
 		r.ServeHTTP(rec, rq)
 		close(done)

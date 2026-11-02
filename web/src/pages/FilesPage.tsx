@@ -10,6 +10,7 @@ import { useResource } from '../hooks/useResource'
 import { BatchToolbar } from './files/BatchToolbar'
 import { createFileCommands } from './files/fileCommands'
 import { FileDownloadNotice } from './files/FileDownloadNotice'
+import { FileFindPanel } from './files/FileFindPanel'
 import { FileSharePanel } from './files/FileSharePanel'
 import { FileTable } from './files/FileTable'
 import { FolderBrowser } from './files/FolderBrowser'
@@ -48,8 +49,8 @@ type FileNavigation = ReturnType<typeof useFileLocation>
 
 function useFileLocation({ location, onLocationChange }: FilesPageProps) {
   const [local, setLocal] = React.useState<FileLocation>({ ...defaultFileLocation })
-  const { path, view, deleted } = location ?? local
-  const current = { path, view, deleted }
+  const { path, view, deleted, find } = location ?? local
+  const current: FileLocation = { path, view, deleted, ...(find !== undefined ? { find } : {}) }
   const [prefix, setPrefix] = React.useState(current.path)
   React.useLayoutEffect(() => { setPrefix(current.path) }, [current.path])
   const change = (next: FileLocation) => {
@@ -60,7 +61,7 @@ function useFileLocation({ location, onLocationChange }: FilesPageProps) {
     setPrefix(path)
     change({ ...current, path })
   }
-  return { ...current, prefix, setPrefix, navigate,
+  return { ...current, prefix, setPrefix, navigate, change,
     setView: (view: FileLocation['view']) => change({ ...current, view }),
     setDeleted: (deleted: boolean) => change({ ...current, deleted }) }
 }
@@ -280,8 +281,16 @@ function useFileOperations(scope: FileScope, listing: FileListing, location: Fil
 }
 
 export function FilesPage(props: FilesPageProps): React.ReactElement {
-  const { client, onOpenObject } = props
   const navigation = useFileLocation(props)
+  if (navigation.find !== undefined) return <FileFindPanel client={props.client}
+    location={{ path: navigation.path, view: navigation.view, deleted: navigation.deleted, find: navigation.find }}
+    change={navigation.change} open={props.onOpenObject} />
+  return <FileBrowser client={props.client} onOpenObject={props.onOpenObject} navigation={navigation} />
+}
+
+function FileBrowser({ client, onOpenObject, navigation }: {
+  client: VaultClient; onOpenObject: FilesPageProps['onOpenObject']; navigation: FileNavigation
+}): React.ReactElement {
   const scope = useFileScope(client, JSON.stringify([navigation.path, navigation.deleted, navigation.view]))
   const listing = useFileListing(client, navigation, scope)
   const operations = useFileOperations(scope, listing, navigation)
@@ -311,6 +320,7 @@ function FileLocationControls({ client, navigation, reload }: {
     <div className="filter-bar" role="group" aria-label="文件视图">
       <IrisButton variant={view === 'all' ? 'solid' : 'outline'} aria-pressed={view === 'all'} onClick={() => setView('all')}>可访问文件</IrisButton>
       <IrisButton variant={view === 'mine' ? 'solid' : 'outline'} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>我的文件</IrisButton>
+      <IrisButton variant="outline" onClick={() => navigation.change({ path, view, deleted, find: path })}>Key 前缀查找</IrisButton>
     </div>
     {!deleted ? <div className="files-upload">
       {path !== path.trim() ? <IrisAlert tone="warning">

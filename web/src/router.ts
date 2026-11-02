@@ -22,7 +22,9 @@ export function objectRoute(key: string, deleted = false, returnTo?: FileLocatio
   if (!returnTo) return `${deleted ? deletedObjectPrefix : objectPrefix}${key}`
   if (!isContextObjectKey(key)) throw new Error('对象位置超出支持范围。')
   const payload = { key, deleted, returnTo: fileLocationRoute(returnTo) }
-  return `${contextualObjectPrefix}${JSON.stringify(payload)}`
+  const route = `${contextualObjectPrefix}${JSON.stringify(payload)}`
+  if (route.length > maxContextRouteLength) throw new Error('对象返回位置超出支持范围，请缩短查找前缀或返回目录浏览。')
+  return route
 }
 
 function contextObjectFromPayload(payload: unknown): ObjectRoute | undefined {
