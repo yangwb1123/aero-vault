@@ -297,3 +297,9 @@
 - Restored original-three ordinary (`06-close-restored-normal`) and race (`07-close-restored-race`) both exit 0, package 0.790s/3.276s; `08-rest-vet` and allowed-file `01-gofmt` exit 0. Tests retain count=1/timeout=300s, GOMAXPROCS=4 GOFLAGS=-p=1 GOPROXY=off GOSUMDB=off and subprocess umask 022. `03-ast-guard` exit 0 proves every original test statement/comment/input/handshake/oracle and all other declarations byte-identical after removing only the approved insertions; physical fresh full migrations and all old 5s/100ms timers remain.
 - Evidence root: `/home/u1/.abr/projects/aero-vault-5c281c8a1991a53d/runs/product-round03-resume-codex2-20261030T012326Z/cleanup-fix-001/writer/evidence/`; exact commands/logs/exits, `05-close-suppression.diff` and `06-fault-injection-restoration.json` retain the actual red and restoration. Full implementation details/limits are appended in the product-usability spec; both seeded document prefixes remain unchanged.
 - Historical cumulative timeout causality is still unconfirmed; closure may add checkpoint time. This writer ran no full-package/macros, browser/business E2E, precommit or merge and claims no product acceptance. Initialization-Fatal, unsuccessful-join and driver-Close-error branches were not separately fault-injected. Controller gates and independent readonly review remain pending; no frontend/script/production/other fixture changes or external verification.
+
+
+## DELIVERY24 b01-b — 2026-11-04
+
+- Approved bounded slice: Preserve manually entered share-target identity. Exact scope and gates: `docs/requirements/product-delivery24-v1.spec.md`.
+- Requirements only; actual implementation/gates/review/local integration pending. Old histories preserved; no push/deploy.

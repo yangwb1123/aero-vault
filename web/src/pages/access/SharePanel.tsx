@@ -36,7 +36,8 @@ const shareScopeKey = (bucket: string, key: string): string => JSON.stringify([b
 
 export function SharePanel({ client, bucket, objectKey }: { client: VaultClient; bucket: string; objectKey?: string }): React.ReactElement {
   const [inputKey, setKey] = React.useState('')
-  const key = objectKey ?? inputKey.trim()
+  // Suppress blank manual input without normalizing a nonblank object identity.
+  const key = objectKey ?? (inputKey.trim() ? inputKey : '')
   const [name, setName] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [ttl, setTTL] = React.useState<number | null>(3600)
