@@ -11,10 +11,11 @@ export function LoginPage({ config }: { config: WebConfig }): React.ReactElement
         variant="elevated"
         header={<div className="login-brand">Aero Vault</div>}
       >
-        <h1>文件与知识空间</h1>
+        <h1>进入文件工作台</h1>
         <p>
-          使用 Snaplink 完成统一登录。浏览器只在当前页面内存中持有短期令牌，刷新后需要重新登录。
+          存放资料、查找文件，在获得授权后分享给需要的人。使用 Snaplink 账户开始工作。
         </p>
+        <p className="muted">登录状态仅保留在当前页面，刷新后需要重新登录。</p>
         <IrisButton size="lg" onClick={auth.login}>
           使用 Snaplink 登录
         </IrisButton>

@@ -155,7 +155,8 @@ func (s *specBuilder) build() map[string]any {
 				},
 				"key": map[string]any{
 					"name": "key", "in": "path", "required": true,
-					"schema": map[string]any{"type": "string"},
+					"description": "Object key encoded as UTF-8 path segments, preserving slash separators. Path escapes are decoded exactly once: %252F addresses a literal %2F, while %2F represents a slash. Plus signs are literal plus signs, not spaces. Whitespace and case are preserved; invalid key values remain subject to FileService validation. Existing subresource suffix routing is unchanged; GET/HEAD can select representation=content to read the full key.",
+					"schema":      map[string]any{"type": "string"},
 				},
 			},
 			"schemas": sch,

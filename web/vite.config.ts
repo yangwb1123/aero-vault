@@ -13,6 +13,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/v1': apiProxy,
         '/auth': apiProxy,
+        '/share': apiProxy,
       },
     },
     build: {

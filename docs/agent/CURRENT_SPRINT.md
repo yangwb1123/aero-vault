@@ -303,3 +303,55 @@
 
 - Approved bounded slice: Preserve manually entered share-target identity. Exact scope and gates: `docs/requirements/product-delivery24-v1.spec.md`.
 - Requirements only; actual implementation/gates/review/local integration pending. Old histories preserved; no push/deploy.
+
+## Web 文件工作台产品化首批 — 2026-11-05
+
+- 用户提出完善 Web 为产品；本轮以现有 API 下的日常文件工作台为首批，需求见 `docs/requirements/web-product-workbench-v1.spec.md`。
+- 范围为概览工作入口与准确用量、响应式文件列表、上传目标与确认进度、工作台范围和操作反馈；保留 Iris UI、完整 Key、身份隔离和所有既有业务语义。
+- 不修改后端、SDK、数据库、权限、依赖或配置；旧窗口和结果保持历史，不作为本轮验收；无提交、推送或部署。
+- 组件实现、前端与 Go 门禁、桌面/窄屏检查、当前构建的本地真实业务浏览器均待本轮实际执行后记录。
+
+### 本轮实际交付结果
+
+- 完成概览快捷入口与准确配额、文件范围与刷新、友好文件类型与精确属性、桌面/手机同 DOM 文件列表、上传目标/大小/确认进度、窄屏侧栏及键盘跳转；旧业务测试与权限/队列/Key 语义保留。
+- 当前源 `make web-check` 通过（85 文件、631 测试＋类型/构建），当前二进制 `make build`/`make web-smoke`、39 项业务驱动单测、真实本地业务浏览器与 1440×1050/390×844 视觉检查通过。固定产物后完整 `make check`、`python3 cli.py accept`、`git diff --check` 均通过。
+- 初次完整 Go 检查因同期前端重建替换旧哈希资源而 exit 2，原记录保留；固定产物后完整重跑通过。视觉夹具与等待条件修正、实际日志和未验边界见本轮 spec；无 Go/SDK/迁移/依赖/配置变更，无提交推送部署。
+
+## Web 上传任务与分享接收页 — 2026-11-05
+
+- 用户在下一批建议后授权“继续实现”；本轮落实逐文件上传结果/单项重试与分享接收页，合同见 `docs/requirements/web-transfer-share-v1.spec.md`。
+- 复用既有接口，HEAD 检查不计次，只有显式读取发送 GET；密码仅请求头，分享页面不发送普通身份凭据。上传不自动重试、不宣称取消回滚或严格防覆盖。
+- 保留全部已有工作和旧测试，不扩展后端、数据库、SDK、依赖或权限；无提交推送部署。实现与本轮门禁状态待实际验收后追加。
+
+### 本轮实际交付结果
+
+- 交付逐文件上传状态、原 Key 单项发送/重试、实际任务摘要、已确认记录与本地任务移除；交付匿名分享接收页及创建后的接收链接，HEAD 检查不计次，显式 GET 预览/下载，密码仅请求头。
+- 当前源 `make web-check` 通过（92 文件、736 测试＋类型/构建）；当前二进制 `make build`/`make web-smoke`、39 项业务驱动测试、原真实业务回归和新接收/逐项上传浏览器场景通过。中文/emoji/é 密码、次数、撤销、下载字节和桌面/手机布局已本地验证。
+- 固定资源后完整 `make check`、`python3 cli.py accept`、`git diff --check`、文件行数检查通过；旧测试/Go/SDK/迁移/依赖未改。测试环境与临时浏览器脚本的早期失败保留，准确修正及边界见本片 spec；证据 `/tmp/aero-vault-web-transfer-u9jT9x/`。无提交、推送或部署。
+
+## Web 查找操作与文件属性编辑 — 2026-11-05
+
+- 用户继续授权 Web 产品化，本片实现前缀查找直达下载/分享、标签/元数据可视化编辑和离开提醒；合同见 `docs/requirements/web-find-edit-v1.spec.md`。
+- 保留现有整组替换/权限/Key 语义，无 CAS 承诺；未知写结果先只读核对，不自动重放。查找仍为 default 桶字面前缀和手动分页。
+- 不改后端、数据库、SDK、依赖或旧断言，不提交推送部署；本轮实际结果见下。
+
+### 本轮实际交付结果
+
+- 交付查找结果直达下载/分享及范围隔离；交付标签/元数据独立键值编辑、前后值差异确认、单卡服务端复读、未知结果保留草稿并先核对；交付页签/返回/工作台/hash/手动退出的未保存提醒，包含旧身份回调和 A→B→A 分享重现保护。
+- 最终 `make web-check` 通过（98 文件、802 项测试及类型/构建），`make build`/`make web-smoke` 通过；当前二进制原业务回归、新 9 步真实业务场景及 5 类原生确认取消通过，桌面/手机截图和字段测量正常。最终新场景证据 `/tmp/aero-vault-web-find-edit-LW8Kxu/find-edit-run-mnq34U/`；最终 JS `index-Ds6eKlTV.js`。
+- 固定资源后完整 `make check`、`python3 cli.py accept`、`git diff --check`、资源校验和与文件行数检查通过。早期 red、两次主动中止的门禁和浏览器脚本失败保留，均不计作通过；详见本片 spec 及 `/tmp/aero-vault-web-find-edit-LW8Kxu/`。
+- 本轮仅验收本地合成 JWT + SQLite/local；混合特殊 Key 的既有路径编码一致性、属性整组替换缺少 CAS、主包拆分仍为后续项。前两批改动保留，未提交、推送或部署。
+
+## REST 特殊字符 Key 一致性 — 2026-11-06
+
+- 用户再次授权继续实现，本片优先修复上一批真实浏览器发现的 REST RawPath/字面 Key 不一致，合同见 `docs/requirements/rest-literal-key-v1.spec.md`。
+- 范围为 REST 内部集中解码、相关调用错误传播、幂等身份对齐、OpenAPI 说明与新增正反例/真实 Web 场景；保持原路由语义、FileService 校验与授权。历史转义名称不迁移、不猜测回退。
+- 前三批改动和旧测试断言保留；不改 SDK、迁移、公共 Storage/Repository/AI 接口、认证协议或全局链，不新增依赖/配置、不提交推送部署。实际交付与门禁结果见下。
+
+### 本轮实际交付结果
+
+- 统一 REST wildcard 的一次协议解码与错误传播；幂等 replay 使用同一字面身份，管理 legacy 组合路径整体解析并保留独立二次授权。具名 bucket/tenant 语义和旧子资源分派不变，不重写签名输入；OpenAPI/API/Web 文档同步。
+- 新增十个测试文件、25 个顶层测试；普通及 race 通过，相关旧 REST 回归与独立安全复核完成。修复前错读/错写/错删、Deny 下错误 304 和 legacy 组合误删的真实失败保留；无旧 Go 测试或断言修改。
+- 当前源 `make web-check` 通过（98 文件、802 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke` 通过。原业务浏览器与新的 15 步专项浏览器通过，真实 UI 上传、字面查找、落盘下载字节、206 预览、属性编辑、分享原 Key 和近邻隔离均验证；桌面/手机截图正常。专项报告 `/tmp/aero-vault-literal-key-pfYwza/literal-key-run-GpkFsV/report.json`，旧二进制 RED 同目录下 `literal-key-run-awLdpe/report.json` 保留。
+- 固定资源后完整 `make check` 与 `python3 cli.py accept` 通过；最终标准构建的二进制与嵌入资源 SHA256 和真实浏览器验收版本一致。JS/CSS 仍为 `index-Ds6eKlTV.js` / `index-DGEr6Jwy.css`，本轮未另改前端业务源码。详情与完整日志索引见本片 spec。
+- 本地合成 JWT + SQLite/local 验证范围不变，未验生产 OIDC、外部存储或多副本；历史编码名称不自动迁移，属性 CAS 与主包拆分仍待后续实施。无提交、推送或部署。

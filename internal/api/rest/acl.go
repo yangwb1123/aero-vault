@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -54,7 +53,11 @@ type aclBody struct {
 
 // GET /v1/files/<key>/acl
 func (h *Handler) GetObjectACLHandler(w http.ResponseWriter, r *http.Request) {
-	key := strings.TrimSuffix(keyFromPath(r), "/acl")
+	key, err := keyWithoutSuffix(r, "/acl")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	acl, err := h.svc.GetObjectACL(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key)
 	if err != nil {
 		h.writeError(w, r, err)
@@ -65,7 +68,11 @@ func (h *Handler) GetObjectACLHandler(w http.ResponseWriter, r *http.Request) {
 
 // PUT /v1/files/<key>/acl   {"acl":"public-read"}
 func (h *Handler) PutObjectACLHandler(w http.ResponseWriter, r *http.Request) {
-	key := strings.TrimSuffix(keyFromPath(r), "/acl")
+	key, err := keyWithoutSuffix(r, "/acl")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	var body aclBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		h.writeError(w, r, errInvalidJSON(err))

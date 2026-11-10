@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 
 	"github.com/aero-vault/aero-vault/internal/access"
 	mw "github.com/aero-vault/aero-vault/internal/middleware"
@@ -29,8 +28,11 @@ func (h *AdminHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 // the original default-bucket admin CLI endpoint.
 func (h *AdminHandler) DeleteFileInBucket(w http.ResponseWriter, r *http.Request) {
 	bucket := chiURLParam(r, "bucket")
-	key := keyFromPath(r)
-	legacyKey := strings.TrimPrefix(bucket+"/"+key, "/")
+	legacyKey, err := objectKeyFromRoute(r, bucket+"/"+chiURLParam(r, "*"))
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	h.deleteFile(w, r, chiURLParam(r, "tenant"), bucket, legacyKey)
 }
 
@@ -44,13 +46,17 @@ func (h *AdminHandler) deleteFile(w http.ResponseWriter, r *http.Request, tenant
 		h.writeError(w, r, fmt.Errorf("%w: tenant is required", service.ErrInvalidArgs))
 		return
 	}
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if !h.authorizeFileDelete(w, r, tenant, bucket, key) {
 		return
 	}
 	hard := r.URL.Query().Get("hard") == "1"
 	ctx := service.WithDeletePermission(r.Context(), access.PermissionVaultFileDelete)
-	err := h.svc.AdminDelete(ctx, tenant, bucket, key, hard)
+	err = h.svc.AdminDelete(ctx, tenant, bucket, key, hard)
 	if errors.Is(err, service.ErrNotFound) && legacyKey != "" {
 		// The compatibility fallback is a different authorization resource.
 		// Re-check it before attempting the delete so a key-aware provider

@@ -70,7 +70,11 @@ func (h *Handler) ListFolders(w http.ResponseWriter, r *http.Request) {
 // CreateFolder creates a zero-byte directory marker object.
 // POST /v1/folders/some/path
 func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) {
-	folderPath := keyFromPath(r)
+	folderPath, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if folderPath == "" {
 		h.writeError(w, r, fmt.Errorf("%w: folder path is required", service.ErrInvalidArgs))
 		return
@@ -91,7 +95,11 @@ func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) {
 // DeleteFolder removes a folder and all objects under it.
 // DELETE /v1/folders/some/path
 func (h *Handler) DeleteFolder(w http.ResponseWriter, r *http.Request) {
-	folderPath := keyFromPath(r)
+	folderPath, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if folderPath == "" {
 		h.writeError(w, r, fmt.Errorf("%w: folder path is required", service.ErrInvalidArgs))
 		return

@@ -87,11 +87,6 @@ func (h *Handler) WithThumbnailDecodeAdmission(a *thumbnail.DecodeAdmission) *Ha
 	return h
 }
 
-func keyFromPath(r *http.Request) string {
-	k := chi.URLParam(r, "*")
-	return strings.TrimPrefix(k, "/")
-}
-
 // checkBucketPolicy loads the bucket policy and denies the request when the
 // action is not allowed for the concrete object/bucket resource. key == ""
 // means a bucket-level action (resource = bucket ARN). Returns true when the
@@ -120,7 +115,11 @@ func bucketPolicyResourceARN(key string) string {
 
 // PUT /v1/files/*key — raw upload.
 func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if !h.checkBucketPolicy(w, r, key, "s3:PutObject") {
 		return
 	}
@@ -202,7 +201,11 @@ func (h *Handler) PostForm(w http.ResponseWriter, r *http.Request) {
 
 // GET /v1/files/*key — download. Supports ?version=ID for historical versions.
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if !h.checkBucketPolicy(w, r, key, "s3:GetObject") {
 		return
 	}
@@ -251,7 +254,12 @@ func (h *Handler) Head(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if representation == "thumbnail" {
-		h.serveFileThumbnail(w, r, keyFromPath(r), r.URL.Query().Get("version"))
+		key, err := keyFromPath(r)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		h.serveFileThumbnail(w, r, key, r.URL.Query().Get("version"))
 		return
 	}
 	if representation == "" && strings.HasSuffix(r.URL.Path, "/thumbnail") {
@@ -263,7 +271,11 @@ func (h *Handler) Head(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /v1/files/*key
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if !h.checkBucketPolicy(w, r, key, "s3:DeleteObject") {
 		return
 	}

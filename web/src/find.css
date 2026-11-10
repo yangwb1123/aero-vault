@@ -1,0 +1,62 @@
+.find-results-table .find-result-key {
+  min-width: 180px;
+  width: 40%;
+  overflow-wrap: anywhere;
+}
+
+.find-results-table td[data-label="大小"],
+.find-results-table time {
+  font-variant-numeric: tabular-nums;
+}
+
+.find-result-actions > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+@media (max-width: 720px) {
+  .find-results-table,
+  .find-results-table tbody {
+    display: block;
+  }
+
+  .find-results-table thead {
+    display: none;
+  }
+
+  .find-results-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    margin-block-end: 10px;
+    padding: 14px;
+    border: 1px solid var(--iris-border);
+    border-radius: var(--iris-radius-md, 8px);
+  }
+
+  .find-results-table tbody td {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .find-results-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--iris-muted);
+    font-size: 12px;
+  }
+
+  .find-results-table .find-result-key,
+  .find-results-table td[data-label="更新时间"],
+  .find-results-table .find-result-actions,
+  .find-results-table .empty-cell {
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: auto;
+  }
+}

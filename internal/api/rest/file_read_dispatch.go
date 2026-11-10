@@ -15,7 +15,12 @@ func (h *Handler) getKey(w http.ResponseWriter, r *http.Request) {
 	case "content":
 		h.Get(w, r)
 	case "thumbnail":
-		h.serveFileThumbnail(w, r, keyFromPath(r), r.URL.Query().Get("version"))
+		key, err := keyFromPath(r)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		h.serveFileThumbnail(w, r, key, r.URL.Query().Get("version"))
 	default:
 		h.getLegacyFile(w, r)
 	}

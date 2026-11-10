@@ -296,13 +296,14 @@ function FileBrowser({ client, onOpenObject, navigation }: {
   const operations = useFileOperations(scope, listing, navigation)
   const { shareTarget, scopeKey, message } = scope
   return (
-    <section>
-      <FileLocationControls client={client} navigation={navigation} reload={listing.reloadFiles} />
+    <section className="file-workbench">
+      <FileLocationControls client={client} navigation={navigation} reload={listing.reloadFiles}
+        busy={Boolean(operations.busy) || listing.resource.loading || scope.loadingMore} />
       {!navigation.deleted && shareTarget?.client === client && shareTarget.scopeKey === scopeKey ? <FileSharePanel
         key={`${shareTarget.object.bucket}:${shareTarget.object.key}`} client={client} object={shareTarget.object}
         close={() => scope.setShareTarget(undefined)}
       /> : null}
-      {message ? <IrisAlert tone={message.tone}>{message.text}</IrisAlert> : null}
+      {message ? <div role="status" aria-live="polite"><IrisAlert tone={message.tone}>{message.text}</IrisAlert></div> : null}
       <FileDownloadNotice transfer={operations.fileDownload} />
       {listing.resource.loading ? <PageLoading /> : null}
       {listing.resource.error ? <PageError error={listing.resource.error} retry={listing.reloadFiles} /> : null}
@@ -311,27 +312,35 @@ function FileBrowser({ client, onOpenObject, navigation }: {
   )
 }
 
-function FileLocationControls({ client, navigation, reload }: {
-  client: VaultClient; navigation: FileNavigation; reload(): void
+function FileLocationControls({ client, navigation, reload, busy }: {
+  client: VaultClient; navigation: FileNavigation; reload(): void; busy: boolean
 }): React.ReactElement {
   const { path, view, deleted, prefix, setPrefix, setView, setDeleted, navigate } = navigation
   return <>
-    <PageHeader title="文件" description={view === 'mine' ? '仅列出当前身份拥有且仍有权读取的文件；这是归属筛选，不会改变文件权限。' : '浏览默认存储桶中有权访问的文件，批量管理对象，并从回收站恢复文件。'} />
-    <div className="filter-bar" role="group" aria-label="文件视图">
+    <PageHeader title="文件" description={view === 'mine' ? '仅列出当前身份拥有且仍有权读取的文件；这是归属筛选，不会改变文件权限。' : '浏览默认存储桶中有权访问的文件，批量管理对象，并从回收站恢复文件。'}
+      actions={<IrisButton variant="outline" disabled={busy} onClick={reload}>刷新文件</IrisButton>} />
+    <div className="file-workbench-navigation">
+    <div className="filter-bar file-view-toolbar" role="group" aria-label="文件视图">
       <IrisButton variant={view === 'all' ? 'solid' : 'outline'} aria-pressed={view === 'all'} onClick={() => setView('all')}>可访问文件</IrisButton>
       <IrisButton variant={view === 'mine' ? 'solid' : 'outline'} aria-pressed={view === 'mine'} onClick={() => setView('mine')}>我的文件</IrisButton>
       <IrisButton variant="outline" onClick={() => navigation.change({ path, view, deleted, find: path })}>Key 前缀查找</IrisButton>
+    </div>
+    <div className="file-location-summary" aria-label="当前浏览范围">
+      <span className="file-location-label">{deleted ? '回收站' : '当前目录'}</span>
+      <strong title={path || '根目录'}>{path || '根目录'}</strong>
+      <span className="file-location-view">{view === 'mine' ? '我的文件' : '可访问文件'} · default</span>
+    </div>
+    <form className="filter-bar file-location-form" aria-label="目录跳转" onSubmit={(event) => { event.preventDefault(); navigate(normalizeFolderPath(prefix)) }}>
+      <IrisInput aria-label="目录路径" value={prefix} placeholder="目录路径，例如 team/docs/" onChange={(event) => setPrefix(event.target.value)} />
+      <label className="deleted-toggle"><IrisSwitch checked={deleted} onChange={setDeleted} /><span>回收站</span></label>
+      <IrisButton type="submit" variant="outline">进入</IrisButton>
+    </form>
     </div>
     {!deleted ? <div className="files-upload">
       {path !== path.trim() ? <IrisAlert tone="warning">
         当前目录不支持上传：上传前缀会去除空白，可能写入其他 Key。请返回根目录或选择其他目录后上传；当前目录仍可浏览和管理。
       </IrisAlert> : <UploadPanel key={path} client={client} initialPrefix={path} onUploaded={reload} />}
     </div> : null}
-    <form className="filter-bar" onSubmit={(event) => { event.preventDefault(); navigate(normalizeFolderPath(prefix)) }}>
-      <IrisInput value={prefix} placeholder="目录路径，例如 team/docs/" onChange={(event) => setPrefix(event.target.value)} />
-      <label className="deleted-toggle"><IrisSwitch checked={deleted} onChange={setDeleted} /><span>回收站</span></label>
-      <IrisButton type="submit" variant="outline">进入</IrisButton>
-    </form>
   </>
 }
 

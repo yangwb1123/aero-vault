@@ -10,7 +10,11 @@ import (
 
 // POST /v1/files/{key}/restore — restores a soft-deleted object.
 func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/restore")
+	key, err := keyWithoutSuffix(r, "/restore")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if err := h.svc.RestoreObject(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key); err != nil {
 		h.writeError(w, r, err)
 		return

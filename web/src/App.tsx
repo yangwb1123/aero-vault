@@ -5,6 +5,8 @@ import { loadWebConfig, type WebConfig } from './config'
 import { LoginPage } from './pages/LoginPage'
 import { Shell } from './Shell'
 import { vaultSkin } from './skin'
+import { useHashRoute } from './router'
+import { ShareRecipientPage } from './pages/share/ShareRecipientPage'
 
 function AuthGate({ config }: { config: WebConfig }): React.ReactElement {
   const auth = useAuth()
@@ -13,11 +15,13 @@ function AuthGate({ config }: { config: WebConfig }): React.ReactElement {
 
 export function App(): React.ReactElement {
   const config = loadWebConfig()
+  const [route] = useHashRoute('overview')
+  const isShare = route === 'share' || route.startsWith('share/') || window.location.hash.startsWith('#/share/')
   return (
     <IrisProvider skin={vaultSkin} plugins={[localeZhPlugin]} locale="zh-CN">
-      <AuthProvider config={config}>
+      {isShare ? <ShareRecipientPage key={route} token={route.startsWith('share/') ? route.slice('share/'.length) : ''} /> : <AuthProvider config={config}>
         <AuthGate config={config} />
-      </AuthProvider>
+      </AuthProvider>}
     </IrisProvider>
   )
 }

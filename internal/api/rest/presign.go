@@ -14,7 +14,11 @@ import (
 
 // Presign handles POST /v1/files/*key/presign?op=get|put&expires=<seconds>.
 func (h *Handler) Presign(w http.ResponseWriter, r *http.Request) {
-	key := strings.TrimSuffix(keyFromPath(r), "/presign")
+	key, err := keyWithoutSuffix(r, "/presign")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	op := r.URL.Query().Get("op")
 	if op == "" {
 		op = "get"

@@ -1,0 +1,131 @@
+.vault-workspace {
+  max-width: 1440px;
+  margin-inline: auto;
+}
+
+.vault-workspace:focus {
+  outline: none;
+}
+
+.workspace-skip {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 100;
+  padding: 12px 18px;
+  border: 2px solid var(--iris-primary);
+  border-radius: var(--iris-radius-md, 8px);
+  color: var(--iris-foreground);
+  background: var(--iris-background);
+  transform: translateY(-160%);
+}
+
+.workspace-skip:focus {
+  transform: translateY(0);
+}
+
+.workspace-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 24px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--iris-border);
+  color: var(--iris-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.file-workbench-navigation {
+  margin-block-end: 20px;
+  padding: 16px;
+  background: var(--iris-surface);
+  border: 1px solid var(--iris-border);
+  border-radius: var(--iris-radius-lg, 12px);
+}
+
+.file-view-toolbar {
+  flex-wrap: wrap;
+}
+
+.file-location-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-block: 16px;
+  min-width: 0;
+}
+
+.file-location-label,
+.file-location-view {
+  color: var(--iris-muted);
+  font-size: 12px;
+}
+
+.file-location-summary strong {
+  min-width: 0;
+  font-weight: 650;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-location-view {
+  margin-inline-start: auto;
+}
+
+.file-location-form {
+  margin-block-end: 0;
+}
+
+.file-location-form .deleted-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.files-upload {
+  margin-block-end: 20px;
+}
+
+.file-workbench > [role="status"] {
+  margin-block-end: 16px;
+}
+
+@media (max-width: 900px) {
+  .shell-avatar {
+    display: none;
+  }
+
+  .shell-toolbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace-context {
+    margin-block-end: 16px;
+  }
+
+  .file-view-toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .file-location-summary {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .file-location-view {
+    margin-inline-start: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stream-cursor {
+    animation: none;
+  }
+}

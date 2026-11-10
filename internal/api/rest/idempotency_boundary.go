@@ -85,14 +85,18 @@ func (h *Handler) AdmitReplay(r *http.Request, rec repository.IdempotencyRecord)
 // resolveReplayTarget mirrors postKey/putKey/patchKey/deleteKey. Suffixes are
 // interpreted only for the methods which actually dispatch them that way.
 func resolveReplayTarget(r *http.Request) (replayTarget, error) {
-	path := strings.TrimPrefix(r.URL.Path, "/v1")
+	path, err := decodedObjectPath(r)
+	if err != nil {
+		return replayTarget{}, err
+	}
+	path = strings.TrimPrefix(path, "/v1")
 	if path == "/files" && r.Method == http.MethodPost {
 		return replayTarget{kind: "form", actions: putReplayActions(), policy: "s3:PutObject"}, nil
 	}
 	if !strings.HasPrefix(path, "/files/") {
 		return replayTarget{}, replayFault(errors.New("unregistered replay route"))
 	}
-	key := strings.TrimPrefix(strings.TrimPrefix(path, "/files/"), "/")
+	key := strings.TrimPrefix(path, "/files/")
 	switch r.Method {
 	case http.MethodPut:
 		return resolvePutReplay(key), nil

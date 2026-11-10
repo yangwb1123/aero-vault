@@ -118,6 +118,20 @@ curl -s "$BASE/readyz"      # {"ok":true} or 503
 
 ### Raw upload / download
 
+Encode object keys as UTF-8 path segments, preserving their real `/`
+separators. REST decodes path escapes once: `a%252Fb.txt` addresses the literal
+key `a%2Fb.txt`, while `a%2Fb.txt` addresses `a/b.txt`. Both `+` and `%2B`
+represent a plus sign; spaces use `%20`. Do not trim whitespace or decode keys
+returned by listing responses before using them. Keys in JSON and multipart
+form fields are already literal values and should not be path-encoded.
+
+This does not change reserved suffix routing: ordinary PUT/DELETE paths ending
+in `/tags` or `/metadata` still address those subresources. GET/HEAD can select
+`representation=content` to read the full key. Leading slashes and traversal
+values remain rejected by FileService. Previously stored escaped names are not
+renamed or treated as aliases; use their exact listed key. See the
+[literal-key contract](requirements/rest-literal-key-v1.spec.md).
+
 ```bash
 # Upload (raw body). User metadata via X-Amz-Meta-* or X-Meta-* headers.
 curl -s -X PUT --data-binary @report.pdf \

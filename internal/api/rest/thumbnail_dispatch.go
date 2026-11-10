@@ -16,10 +16,13 @@ import (
 // key-length artifact) derives the trimmed key. Explicit representations avoid
 // this discriminator and call serveFileThumbnail on the full source key.
 func (h *Handler) Thumbnail(w http.ResponseWriter, r *http.Request) {
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	query := r.URL.Query()
 	version, pinned := query.Get("version"), query.Has("version")
-	var err error
 	if pinned {
 		// A current Stat cannot discriminate a readable soft-deleted version.
 		// Keep this lookup on the original context, outside derivation timeout.

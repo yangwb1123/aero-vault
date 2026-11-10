@@ -13,6 +13,7 @@ import type { WebConfig } from './config'
 import { PageHeader } from './components/Page'
 import { PageBoundary } from './components/PageBoundary'
 import { useSessionNavigation } from './hooks/useSessionNavigation'
+import { useResponsiveSidebar } from './hooks/useResponsiveSidebar'
 import { isManagementRoute, navigationMenus, routeKeys } from './navigation'
 import { ActivityPage } from './pages/ActivityPage'
 import { AgentPage } from './pages/AgentPage'
@@ -29,6 +30,7 @@ import { OperationsPage } from './pages/operations/OperationsPage'
 import { SearchPage } from './pages/SearchPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { objectRoute, parseObjectRoute, routeFromHash, useHashRoute, type ObjectRoute } from './router'
+import { runGuardedNavigation } from './navigationGuard'
 
 type SessionNavigation = ReturnType<typeof useSessionNavigation>
 type NavigateRoute = ReturnType<typeof useHashRoute>[1]
@@ -111,9 +113,9 @@ function ShellToolbar({ navigation }: { navigation: SessionNavigation }): React.
       >
         <IrisIcon name={dark ? 'sun' : 'moon'} size={16} />
       </IrisButton>
-      <IrisAvatar name="Aero User" size={32} />
+      <span className="shell-avatar"><IrisAvatar name={navigation.session?.subject_id || label} size={32} /></span>
       {auth.session ? (
-        <IrisButton variant="ghost" size="sm" onClick={auth.logout}>退出</IrisButton>
+        <IrisButton variant="ghost" size="sm" onClick={() => runGuardedNavigation(auth.logout)}>退出</IrisButton>
       ) : (
         <IrisButton variant="ghost" size="sm" onClick={auth.login}>Snaplink 登录</IrisButton>
       )}
@@ -134,23 +136,36 @@ export function Shell({ config }: { config: WebConfig }): React.ReactElement {
     [config.apiBase, token],
   )
   const navigation = useSessionNavigation(client)
+  const sidebar = useResponsiveSidebar()
   const { buckets, departments, operations } = navigation.management
   const menus = React.useMemo(() => navigationMenus({ buckets, departments, operations }), [buckets, departments, operations])
 
   return (
+    <>
+    <a className="workspace-skip" href="#vault-workspace" onClick={(event) => {
+      event.preventDefault()
+      document.getElementById('vault-workspace')?.focus()
+    }}>跳到内容</a>
     <IrisAdminLayout
       menus={menus}
+      collapsed={sidebar.collapsed}
+      onCollapsedChange={sidebar.setCollapsed}
+      collapsedWidth={56}
+      showBreadcrumb={!sidebar.compact}
       activeKey={activeRoute}
       onActiveKeyChange={navigate}
       showTabs={false}
       appTitle="Aero Vault"
       toolbar={<ShellToolbar navigation={navigation} />}
-      footer={<div className="shell-footer">文件由 Aero Vault 管理 · 身份由 Snaplink 验证 · UI 由 Iris UI 构建</div>}
+      footer={<div className="shell-footer">Aero Vault · 文件存储与受控分享</div>}
     >
-      <p className="muted">服务端租户：{navigation.session?.tenant_id ?? '未确认'} · 文件浏览桶：default（固定）</p>
+      <div id="vault-workspace" className="vault-workspace" tabIndex={-1}>
+      <p className="workspace-context"><span>服务端租户：{navigation.session?.tenant_id ?? '未确认'}</span><span>文件浏览桶：default（固定）</span></p>
       <PageBoundary resetKey={pageRoute}>
         <PageHost route={pageRoute} client={client} config={config} navigate={navigate} navigation={navigation} />
       </PageBoundary>
+      </div>
     </IrisAdminLayout>
+    </>
   )
 }

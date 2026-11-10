@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -20,16 +19,13 @@ import (
 // Tags / versions / bucket policies live on a separate file from the hot-path
 // CRUD handlers so the file Handler stays focused on Put/Get/Head/Delete.
 
-// keyWithoutSuffix trims a known suffix off the chi wildcard, used for
-// /v1/files/<key>/tags-style routes.
-func keyWithoutSuffix(r *http.Request, suffix string) string {
-	k := strings.TrimPrefix(chi.URLParam(r, "*"), "/")
-	return strings.TrimSuffix(k, suffix)
-}
-
 // GET /v1/files/*/tags
 func (h *Handler) GetTags(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/tags")
+	key, err := keyWithoutSuffix(r, "/tags")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	obj, err := h.svc.Stat(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key)
 	if err != nil {
 		h.writeError(w, r, err)
@@ -40,7 +36,11 @@ func (h *Handler) GetTags(w http.ResponseWriter, r *http.Request) {
 
 // PUT /v1/files/*/tags  body: {"k":"v",...}
 func (h *Handler) PutTags(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/tags")
+	key, err := keyWithoutSuffix(r, "/tags")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
 	if err != nil {
 		h.writeError(w, r, fmt.Errorf("%w: %v", service.ErrInvalidArgs, err))
@@ -62,7 +62,11 @@ func (h *Handler) PutTags(w http.ResponseWriter, r *http.Request) {
 
 // DELETE /v1/files/*/tags  — equivalent to PUT with empty body.
 func (h *Handler) DeleteTags(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/tags")
+	key, err := keyWithoutSuffix(r, "/tags")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if err := h.svc.SetTags(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key, map[string]string{}); err != nil {
 		h.writeError(w, r, err)
 		return
@@ -72,7 +76,11 @@ func (h *Handler) DeleteTags(w http.ResponseWriter, r *http.Request) {
 
 // GET /v1/files/*/versions
 func (h *Handler) ListVersions(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/versions")
+	key, err := keyWithoutSuffix(r, "/versions")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	versions, err := h.svc.ListVersions(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key)
 	if err != nil {
 		h.writeError(w, r, err)
@@ -109,7 +117,11 @@ func (h *Handler) GetSpecificVersion(w http.ResponseWriter, r *http.Request, key
 
 // POST /v1/files/*/lock  body: {"seconds": 3600}  — apply per-object retention.
 func (h *Handler) LockObject(w http.ResponseWriter, r *http.Request) {
-	key := keyWithoutSuffix(r, "/lock")
+	key, err := keyWithoutSuffix(r, "/lock")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	var req struct {
 		Seconds int `json:"seconds"`
 	}

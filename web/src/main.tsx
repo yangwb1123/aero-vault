@@ -8,6 +8,12 @@ import './buckets.css'
 import './files.css'
 import './activity.css'
 import './agent.css'
+import './workbench.css'
+import './upload.css'
+import './overview.css'
+import './share.css'
+import './find.css'
+import './metadata.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -11,6 +11,7 @@ import {
 } from '@iris-ui-kit/react'
 import type { Share } from '../../api/access'
 import type { VaultClient } from '../../api/vault'
+import { shareRecipientURL } from '../../api/publicShare'
 
 interface ShareTarget {
   client: VaultClient
@@ -30,6 +31,7 @@ interface ScopedURL {
   scopeKey: string
   id: string
   url: string
+  recipientURL?: string
 }
 
 const shareScopeKey = (bucket: string, key: string): string => JSON.stringify([bucket, key])
@@ -55,6 +57,7 @@ export function SharePanel({ client, bucket, objectKey }: { client: VaultClient;
   const createdURL = createdShare?.client === client && createdShare.scopeKey === scopeKey
     ? createdShare.url
     : ''
+  const recipientURL = createdURL ? createdShare?.recipientURL : undefined
   const scopeRef = React.useRef({ client, scopeKey })
   const requestRef = React.useRef(0)
   const busyRef = React.useRef(false)
@@ -140,7 +143,8 @@ export function SharePanel({ client, bucket, objectKey }: { client: VaultClient;
         max_uses: maxUses && maxUses > 0 ? maxUses : undefined,
       })
       if (!isCurrent()) return
-      setCreatedShare({ client: target.client, scopeKey: target.scopeKey, id: result.share.id, url: result.url })
+      setCreatedShare({ client: target.client, scopeKey: target.scopeKey, id: result.share.id, url: result.url,
+        recipientURL: shareRecipientURL(result.token) })
       const nextShares = await target.client.listShares(target.bucket, target.key)
       if (isCurrent()) setSharesState({ client: target.client, scopeKey: target.scopeKey, shares: nextShares })
     })
@@ -180,7 +184,10 @@ export function SharePanel({ client, bucket, objectKey }: { client: VaultClient;
       {error ? <IrisAlert tone="danger">{error}</IrisAlert> : null}
       {createdURL ? (
         <IrisAlert tone="success" title="分享链接已创建">
+          {recipientURL ? <p className="muted">原始内容链接</p> : null}
           <div className="access-link"><a href={createdURL} target="_blank" rel="noreferrer">{createdURL}</a><IrisCopyButton text={createdURL}>复制</IrisCopyButton></div>
+          {recipientURL ? <p className="muted">发送接收页链接给对方，可输入密码后选择预览或下载。</p> : null}
+          {recipientURL ? <div className="access-link"><a href={recipientURL} target="_blank" rel="noreferrer">打开分享接收页</a><IrisCopyButton text={recipientURL}>复制接收页链接</IrisCopyButton></div> : null}
         </IrisAlert>
       ) : null}
       {shares ? <ShareTable shares={shares} busy={busy} targetKey={scopeKey} revoke={revoke} /> : null}

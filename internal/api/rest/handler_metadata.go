@@ -11,7 +11,11 @@ import (
 
 // GET /v1/files/{key}/metadata — return the complete metadata map.
 func (h *Handler) GetMetadata(w http.ResponseWriter, r *http.Request) {
-	key := trimSuffix(keyFromPath(r), "/metadata")
+	key, err := keyWithoutSuffix(r, "/metadata")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	meta, err := h.svc.GetMetadata(
 		r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key,
 	)
@@ -26,7 +30,11 @@ func (h *Handler) GetMetadata(w http.ResponseWriter, r *http.Request) {
 // Body: {"key": "value", ...} — the complete replacement map.
 // An empty object {} clears all metadata.
 func (h *Handler) PutMetadata(w http.ResponseWriter, r *http.Request) {
-	key := trimSuffix(keyFromPath(r), "/metadata")
+	key, err := keyWithoutSuffix(r, "/metadata")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	var meta map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&meta); err != nil {
 		h.writeError(w, r, fmt.Errorf("%w: invalid JSON: %v", service.ErrInvalidArgs, err))
@@ -42,7 +50,11 @@ func (h *Handler) PutMetadata(w http.ResponseWriter, r *http.Request) {
 // PATCH /v1/files/{key}/metadata — merge metadata keys.
 // Body: {"key": "value", ...} — only the provided keys are updated.
 func (h *Handler) PatchMetadata(w http.ResponseWriter, r *http.Request) {
-	key := trimSuffix(keyFromPath(r), "/metadata")
+	key, err := keyWithoutSuffix(r, "/metadata")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	var meta map[string]string
 	if err := json.NewDecoder(r.Body).Decode(&meta); err != nil {
 		h.writeError(w, r, fmt.Errorf("%w: invalid JSON: %v", service.ErrInvalidArgs, err))
@@ -59,7 +71,11 @@ func (h *Handler) PatchMetadata(w http.ResponseWriter, r *http.Request) {
 // When ?key=<metaKey> is set, only that key is removed.
 // Without query params, all metadata is cleared.
 func (h *Handler) DeleteMetadata(w http.ResponseWriter, r *http.Request) {
-	key := trimSuffix(keyFromPath(r), "/metadata")
+	key, err := keyWithoutSuffix(r, "/metadata")
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	metaKey := r.URL.Query().Get("key")
 	if metaKey != "" {
 		if err := h.svc.DeleteMetadataKey(r.Context(), mw.TenantFrom(r.Context()), service.DefaultBucket, key, metaKey); err != nil {
@@ -73,12 +89,4 @@ func (h *Handler) DeleteMetadata(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-// trimSuffix removes suffix from s if present (equivalent to strings.CutSuffix in Go 1.21+).
-func trimSuffix(s, suffix string) string {
-	if len(s) >= len(suffix) && s[len(s)-len(suffix):] == suffix {
-		return s[:len(s)-len(suffix)]
-	}
-	return s
 }

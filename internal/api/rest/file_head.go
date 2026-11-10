@@ -8,7 +8,11 @@ import (
 )
 
 func (h *Handler) headFileContent(w http.ResponseWriter, r *http.Request) {
-	key := keyFromPath(r)
+	key, err := keyFromPath(r)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
 	if !h.checkBucketPolicy(w, r, key, "s3:GetObject") || !h.allowAnonymous(w, r, key) {
 		return
 	}

@@ -1,0 +1,25 @@
+.share-recipient {
+  min-height: 100%;
+  padding: clamp(20px, 5vw, 56px) 20px;
+  background: radial-gradient(circle at top, color-mix(in srgb, var(--iris-primary) 10%, transparent), transparent 60%);
+}
+
+.share-recipient-card {
+  display: grid;
+  gap: 18px;
+  width: min(100%, 720px);
+  margin: auto;
+}
+
+.share-recipient h1,
+.share-recipient p { margin: 0; }
+.share-recipient p { line-height: 1.7; }
+.share-recipient-form { display: grid; gap: 16px; }
+.share-recipient [data-iris-card] p { margin-block: 12px; }
+.share-file-info { display: grid; gap: 12px; margin: 0; }
+.share-file-info div { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 12px; }
+.share-file-info dt { color: var(--iris-muted); }
+.share-file-info dd { margin: 0; overflow-wrap: anywhere; }
+.share-recipient-footnote { color: var(--iris-muted); font-size: 13px; }
+.share-preview-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 65vh; overflow-y: auto; }
+.share-preview-image { display: block; max-width: 100%; max-height: 65vh; margin: 16px auto 0; object-fit: contain; }

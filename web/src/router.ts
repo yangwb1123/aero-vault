@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { navigateHash, subscribeHash } from './hashNavigation'
 import { fileLocationRoute, parseFileLocationRoute, type FileLocation } from './pages/files/fileLocation'
 
 const prefix = '#/'
@@ -87,19 +88,11 @@ export function useHashRoute(fallback: string): [string, (route: string, options
   const [route, setRoute] = React.useState(() => routeFromHash(fallback))
   React.useEffect(() => {
     const sync = () => setRoute(routeFromHash(fallback))
-    if (!window.location.hash) window.history.replaceState(null, '', `${prefix}${fallback}`)
-    window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
+    return subscribeHash(sync, fallback)
   }, [fallback])
   const navigate = React.useCallback((next: string, options?: { replace?: boolean }) => {
     const hash = `${prefix}${encodeURIComponent(next)}`
-    if (options?.replace) {
-      window.history.replaceState(null, '', hash)
-      // replaceState emits no hashchange; synchronize through the same parser.
-      setRoute(routeFromHash(fallback))
-    } else if (routeFromHash('') !== next) {
-      window.location.hash = hash
-    }
+    if (routeFromHash('') !== next) navigateHash(hash, options?.replace)
   }, [fallback])
   return [route, navigate]
 }

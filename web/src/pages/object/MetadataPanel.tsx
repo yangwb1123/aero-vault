@@ -1,50 +1,32 @@
 import * as React from 'react'
-import { IrisAlert, IrisButton, IrisCard, IrisTextarea } from '@iris-ui-kit/react'
 import type { VaultClient } from '../../api/vault'
-import { PageError, PageLoading } from '../../components/Page'
-import { useResource } from '../../hooks/useResource'
-import { parseStringRecord } from './recordJSON'
+import { RecordEditor, type RecordEditState } from './RecordEditor'
 
-export function MetadataPanel({ client, objectKey }: { client: VaultClient; objectKey: string }): React.ReactElement {
-  const load = React.useCallback(async () => {
-    const [tags, metadata] = await Promise.all([client.getTags(objectKey), client.getMetadata(objectKey)])
-    return { tags, metadata }
-  }, [client, objectKey])
-  const resource = useResource(load)
-
-  if (resource.loading) return <PageLoading />
-  if (resource.error) return <PageError error={resource.error} retry={resource.reload} />
-  if (!resource.data) return <></>
+export function MetadataPanel({ client, objectKey, onEditStateChange }: {
+  client: VaultClient
+  objectKey: string
+  onEditStateChange?(state: RecordEditState): void
+}): React.ReactElement {
+  const callback = React.useRef(onEditStateChange)
+  callback.current = onEditStateChange
+  const scope = React.useMemo(() => ({ active: true,
+    tags: { dirty: false, pending: false }, metadata: { dirty: false, pending: false } }), [client, objectKey])
+  React.useLayoutEffect(() => {
+    scope.active = true
+    return () => { scope.active = false; callback.current?.({ dirty: false, pending: false }) }
+  }, [scope])
+  const report = React.useCallback((kind: 'tags' | 'metadata', state: RecordEditState) => {
+    if (!scope.active) return
+    scope[kind] = state
+    callback.current?.({ dirty: scope.tags.dirty || scope.metadata.dirty,
+      pending: scope.tags.pending || scope.metadata.pending })
+  }, [scope])
+  const tagsState = React.useCallback((state: RecordEditState) => report('tags', state), [report])
+  const metadataState = React.useCallback((state: RecordEditState) => report('metadata', state), [report])
   return (
     <div className="object-grid">
-      <RecordEditor title="标签" initial={resource.data.tags} save={(value) => client.putTags(objectKey, value)} />
-      <RecordEditor title="元数据" initial={resource.data.metadata} save={(value) => client.putMetadata(objectKey, value)} />
+      <RecordEditor client={client} objectKey={objectKey} kind="tags" onEditStateChange={tagsState} />
+      <RecordEditor client={client} objectKey={objectKey} kind="metadata" onEditStateChange={metadataState} />
     </div>
-  )
-}
-
-function RecordEditor({ title, initial, save }: { title: string; initial: Record<string, string>; save(value: Record<string, string>): Promise<void> }): React.ReactElement {
-  const [raw, setRaw] = React.useState(() => JSON.stringify(initial, null, 2))
-  const [busy, setBusy] = React.useState(false)
-  const [message, setMessage] = React.useState<{ tone: 'success' | 'danger'; text: string }>()
-  const submit = async () => {
-    setBusy(true)
-    setMessage(undefined)
-    try {
-      await save(parseStringRecord(raw, title))
-      setMessage({ tone: 'success', text: `${title}已保存。` })
-    } catch (reason) {
-      setMessage({ tone: 'danger', text: reason instanceof Error ? reason.message : `${title}保存失败` })
-    } finally { setBusy(false) }
-  }
-  return (
-    <IrisCard variant="outline" header={title}>
-      <div className="record-editor">
-        <p className="muted">使用 JSON 字符串键值对象；提交会替换当前全部{title}。</p>
-        <IrisTextarea rows={12} value={raw} spellCheck={false} onChange={(event) => setRaw(event.target.value)} />
-        {message ? <IrisAlert tone={message.tone}>{message.text}</IrisAlert> : null}
-        <IrisButton loading={busy} onClick={() => void submit()}>保存{title}</IrisButton>
-      </div>
-    </IrisCard>
   )
 }
