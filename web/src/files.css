@@ -3,6 +3,116 @@
   gap: var(--iris-space-md, 16px);
 }
 
+.file-quick-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--iris-border);
+  border-radius: var(--iris-radius-md, 8px);
+}
+.file-quick-preview-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.file-quick-preview-heading h2 { margin: 0; font-size: 18px; }
+.file-quick-preview-heading h2:focus-visible { outline: 2px solid var(--iris-primary); outline-offset: 4px; border-radius: 2px; }
+.file-quick-preview-key { display: grid; gap: 4px; min-width: 0; margin: 0; }
+.file-quick-preview-key span, .file-quick-preview-note { color: var(--iris-muted); font-size: 13px; }
+.file-quick-preview-key code { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.file-quick-preview-note { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .file-quick-preview { padding: 12px; }
+}
+
+.file-filter-controls {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-block-end: 16px;
+}
+
+.file-filter-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 200px) auto;
+  align-items: end;
+  gap: 12px;
+  min-width: 0;
+}
+
+.file-filter-field,
+.file-filter-kind { display: grid; gap: 6px; min-width: 0; font-size: 14px; }
+.file-filter-field [data-iris-input] { min-width: 0; width: 100%; max-width: 100%; min-height: 36px; }
+.file-filter-field input { min-width: 0; width: 100%; max-width: 100%; }
+
+.file-filter-kind select {
+  min-width: 0;
+  min-height: 36px;
+  width: 100%;
+  max-width: 100%;
+  padding: 8px 12px;
+  color: var(--iris-foreground);
+  background: var(--iris-background);
+  border: 1px solid var(--iris-border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.file-filter-kind select:focus-visible { outline: 2px solid var(--iris-primary); outline-offset: 2px; }
+.file-filter-reset { min-height: 36px; white-space: nowrap; }
+.file-filter-note { margin: 0; color: var(--iris-muted); font-size: 13px; overflow-wrap: anywhere; }
+.file-filter-note strong { display: block; font-weight: 500; }
+
+@media (max-width: 600px) {
+  .file-filter-tools { grid-template-columns: minmax(0, 1fr); }
+  .file-filter-reset { width: 100%; justify-content: center; }
+}
+
+.file-sort-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding-block-end: 16px;
+  min-width: 0;
+}
+
+.file-sort-field {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  font-size: 14px;
+}
+
+.file-sort-field select {
+  padding: 8px 12px;
+  min-height: 36px;
+  max-width: 100%;
+  color: var(--iris-foreground);
+  background: var(--iris-background);
+  border: 1px solid var(--iris-border);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.file-sort-field select:focus-visible {
+  outline: 2px solid var(--iris-primary);
+  outline-offset: 2px;
+}
+
+.file-sort-note {
+  margin: 0;
+  color: var(--iris-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.file-sort-note strong { display: block; font-weight: 500; }
+
+@media (max-width: 600px) {
+  .file-sort-controls { align-items: stretch; flex-direction: column; }
+  .file-sort-field { align-items: stretch; flex-direction: column; }
+}
+
 .folder-crumbs {
   display: flex;
   flex-wrap: wrap;
@@ -256,6 +366,10 @@
   font-size: 13px;
 }
 
+.file-select-all-label {
+  display: none;
+}
+
 @media (max-width: 720px) {
   .folder-create,
   .batch-toolbar {
@@ -293,12 +407,12 @@
     display: none;
   }
 
-  .file-table thead th:nth-child(2) {
-    font-size: 0;
+  .file-key-heading {
+    display: none;
   }
 
-  .file-table thead th:nth-child(2)::after {
-    content: '选择已加载对象';
+  .file-select-all-label {
+    display: inline;
     font-size: 12px;
   }
 

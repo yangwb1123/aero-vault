@@ -105,7 +105,7 @@ describe('UploadPanel user cancellation', () => {
     const file = files()[0]
     await dropFiles(container, [file])
     await click(button(container, '上传 1 个文件'))
-    expect(String(fetcher.mock.calls[0][0])).toBe('/v1/files/docs/one.txt')
+    expect(String(fetcher.mock.calls[0][0])).toBe('/v1/file-content/docs/one.txt')
     const init = fetcher.mock.calls[0][1]!
     expect(init.body).toBe(file)
     expect(init.method).toBe('PUT')

@@ -59,15 +59,21 @@ function useRecordEditor(client: VaultClient, objectKey: string, kind: RecordKin
   const dirty = fieldsAreDirty(current.fields, current.baseline)
   const pending = current.phase === 'saving' || current.unverified
   const locked = scope.busy || current.phase === 'uncertain' || current.phase === 'loading'
+  const canDiscard = current.phase === 'ready' && dirty && !pending && !locked
   const edit = (fields: RecordField[]) => {
     if (!scope.active || scope.busy || current.unverified) return
     scope.revision += 1
     update((previous) => ({ ...previous, fields, confirmation: undefined, message: undefined }))
   }
-  return { state: current, scope, update, dirty, pending, locked, edit }
+  return { state: current, scope, update, dirty, pending, locked, edit, canDiscard,
+    revision: scope.revision, request: scope.request }
 }
 
 type Editor = ReturnType<typeof useRecordEditor>
+
+function isCurrentEditor({ scope, request, revision }: Editor): boolean {
+  return scope.active && !scope.busy && scope.request === request && scope.revision === revision
+}
 
 async function reloadRecord(editor: Editor): Promise<void> {
   const { scope, state, update } = editor
@@ -90,7 +96,7 @@ async function reloadRecord(editor: Editor): Promise<void> {
 
 function prepareRecord(editor: Editor): void {
   const { scope, state, update } = editor
-  if (!scope.active || scope.busy || state.unverified || !editor.dirty) return
+  if (!isCurrentEditor(editor) || state.unverified || !editor.dirty) return
   try {
     const record = fieldsToRecord(state.fields)
     validateRecord(record, scope.kind)
@@ -106,10 +112,20 @@ function cancelRecord(editor: Editor): void {
   editor.update((previous) => ({ ...previous, confirmation: undefined }))
 }
 
+function discardRecord(editor: Editor): void {
+  const { scope, state: { baseline }, canDiscard, update } = editor
+  if (!baseline || !canDiscard || !isCurrentEditor(editor)) return
+  const title = labelFor(scope.kind)
+  if (!window.confirm(`放弃尚未保存的${title}修改？编辑器将恢复到上次读取的内容。`) || !isCurrentEditor(editor)) return
+  scope.revision += 1
+  const restored = acceptedState(scope, baseline)
+  update(() => ({ ...restored, message: { tone: 'success', text: `已放弃${title}修改，已恢复到上次读取的内容。` } }))
+}
+
 async function saveRecord(editor: Editor): Promise<void> {
   const { scope, state, update } = editor
   const confirmation = state.confirmation
-  if (!scope.active || scope.busy || state.unverified || !confirmation || confirmation.revision !== scope.revision) return
+  if (!isCurrentEditor(editor) || state.unverified || !confirmation || confirmation.revision !== scope.revision) return
   scope.busy = true
   const request = ++scope.request
   const active = () => scope.active && scope.request === request
@@ -159,6 +175,7 @@ export function RecordEditor({ client, objectKey, kind, onEditStateChange }: {
         </fieldset>
         <div className="record-editor-actions">
           <IrisButton disabled={locked || !dirty} onClick={() => prepareRecord(editor)}>保存{title}</IrisButton>
+          <IrisButton variant="ghost" disabled={!editor.canDiscard} onClick={() => discardRecord(editor)}>放弃{title}修改</IrisButton>
           <IrisButton variant="outline" disabled={scope.busy} onClick={() => void reloadRecord(editor)}>重新读取{title}</IrisButton>
         </div>
         {state.confirmation ? <RecordConfirmation title={title} baseline={state.baseline} value={state.confirmation.record}

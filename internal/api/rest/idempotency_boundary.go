@@ -93,6 +93,9 @@ func resolveReplayTarget(r *http.Request) (replayTarget, error) {
 	if path == "/files" && r.Method == http.MethodPost {
 		return replayTarget{kind: "form", actions: putReplayActions(), policy: "s3:PutObject"}, nil
 	}
+	if key, ok := strings.CutPrefix(path, fileContentPrefix); ok {
+		return resolveFileContentReplay(r.Method, key)
+	}
 	if !strings.HasPrefix(path, "/files/") {
 		return replayTarget{}, replayFault(errors.New("unregistered replay route"))
 	}
@@ -112,6 +115,17 @@ func resolveReplayTarget(r *http.Request) (replayTarget, error) {
 	return replayTarget{}, replayFault(errors.New("unsupported replay method or suffix"))
 }
 
+func resolveFileContentReplay(method, key string) (replayTarget, error) {
+	switch method {
+	case http.MethodPut:
+		return putObjectReplayTarget(key), nil
+	case http.MethodDelete:
+		return deleteObjectReplayTarget(key), nil
+	default:
+		return replayTarget{}, replayFault(errors.New("unsupported content mutation replay method"))
+	}
+}
+
 func resolveDeleteReplay(key string) replayTarget {
 	if strings.HasSuffix(key, "/tags") {
 		return writeReplayTarget(key, "/tags", "empty")
@@ -119,7 +133,7 @@ func resolveDeleteReplay(key string) replayTarget {
 	if strings.HasSuffix(key, "/metadata") {
 		return writeReplayTarget(key, "/metadata", "metadata")
 	}
-	return replayTarget{key: key, kind: "empty", actions: []access.Action{access.ActionDelete}, policy: "s3:DeleteObject"}
+	return deleteObjectReplayTarget(key)
 }
 
 func resolvePutReplay(key string) replayTarget {
@@ -132,7 +146,15 @@ func resolvePutReplay(key string) replayTarget {
 			return target
 		}
 	}
+	return putObjectReplayTarget(key)
+}
+
+func putObjectReplayTarget(key string) replayTarget {
 	return replayTarget{key: key, kind: "object", actions: putReplayActions(), policy: "s3:PutObject"}
+}
+
+func deleteObjectReplayTarget(key string) replayTarget {
+	return replayTarget{key: key, kind: "empty", actions: []access.Action{access.ActionDelete}, policy: "s3:DeleteObject"}
 }
 
 func resolvePostReplay(r *http.Request, key string) (replayTarget, error) {

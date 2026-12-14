@@ -94,6 +94,7 @@ function renderShell(container: HTMLDivElement): void {
 
 async function flushEffects(): Promise<void> {
   await act(async () => {
+    await vi.dynamicImportSettled()
     await new Promise((resolve) => window.setTimeout(resolve, 0))
   })
 }

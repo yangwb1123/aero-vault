@@ -25,7 +25,10 @@ async function mount(hash: string) {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
-  await act(async () => root?.render(<React.StrictMode><App /></React.StrictMode>))
+  await act(async () => {
+    root?.render(<React.StrictMode><App /></React.StrictMode>)
+  })
+  await act(async () => { await vi.dynamicImportSettled() })
   return fetcher
 }
 

@@ -19,6 +19,8 @@ import (
 
 var errInvalidPostKey = errors.New("invalid request: use /files/<key>/presign or POST /files multipart form")
 
+const fileContentPrefix = "/file-content/"
+
 // initSpecRegistrations populates the OpenAPI spec builder with all routes.
 // This is called on package init so the /openapi.json endpoint is always up to date.
 func init() {
@@ -41,6 +43,9 @@ func init() {
 		{Method: "POST", Path: "/v1/files/{key}", Summary: "Upload via form or presign/lock/restore", Tag: "files", Status: 200},
 		{Method: "PATCH", Path: "/v1/files/{key}", Summary: "Partial update (metadata)", Tag: "files", Status: 200},
 		{Method: "DELETE", Path: "/v1/files/{key}", Summary: "Delete object", Tag: "files", Status: 204},
+		{Method: "PUT", Path: "/v1" + fileContentPrefix + "{key}", Summary: "Upload to the complete object key, including keys ending in /tags, /acl or /metadata; failed write preconditions return 412", Tag: "files", BinaryRequest: true, Status: 201, Response: `{"key":"file.txt","etag":"abc123"}`},
+		{Method: "DELETE", Path: "/v1" + fileContentPrefix + "{key}", Summary: "Delete the complete object key without subresource dispatch", Tag: "files", Status: 204,
+			Query: []apiQueryParameter{{Name: "hard", Description: "Use 1 to request a hard delete."}}},
 		{Method: "GET", Path: "/v1/files/{key}/tags", Summary: "Get object tags", Tag: "files", Status: 200, Response: `{"tags":{"key":"value"}}`},
 		{Method: "PUT", Path: "/v1/files/{key}/tags", Summary: "Set object tags", Tag: "files", Body: `{"key":"value"}`, Status: 200},
 		{Method: "DELETE", Path: "/v1/files/{key}/tags", Summary: "Delete object tags", Tag: "files", Status: 204},
@@ -279,6 +284,8 @@ func newRouter(svc *service.FileService, repo repository.Repository, search *ai.
 		r.Put("/files/*", h.putKey)
 		r.Patch("/files/*", h.patchKey)
 		r.Delete("/files/*", h.deleteKey)
+		r.Put(fileContentPrefix+"*", h.Put)
+		r.Delete(fileContentPrefix+"*", h.Delete)
 	})
 
 	r.Post("/multipart", h.InitMultipart)

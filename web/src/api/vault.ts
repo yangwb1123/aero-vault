@@ -14,6 +14,7 @@ import type {
 } from './access'
 import type { LegalHold, ObjectPreview, ObjectVersion, PresignedLink } from './objects'
 import { readObjectPreview } from './objectPreview'
+import { readObjectProperties, type ObjectProperties } from './objectProperties'
 import { objectReadPath } from './objectReadPath'
 import {
   normalizeWebhookFailure,
@@ -165,11 +166,11 @@ export class VaultClient extends VaultTransport {
       'Content-Type': file.type || 'application/octet-stream',
       ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     }
-    await this.request(`/files/${encodeKey(key)}`, { method: 'PUT', headers, body: file, signal })
+    await this.request(`/file-content/${encodeKey(key)}`, { method: 'PUT', headers, body: file, signal })
   }
 
   async deleteFile(key: string): Promise<void> {
-    await this.request(`/files/${encodeKey(key)}`, { method: 'DELETE' })
+    await this.request(`/file-content/${encodeKey(key)}`, { method: 'DELETE' })
   }
 
   listFolder(path = '', view: FileListView = 'all', marker = ''): Promise<FolderListing> {
@@ -202,6 +203,7 @@ export class VaultClient extends VaultTransport {
     return response.blob()
   }
 
+  headObject(key: string, signal?: AbortSignal): Promise<ObjectProperties> { return readObjectProperties(this.request.bind(this), key, signal) }
   previewObject(key: string, signal?: AbortSignal): Promise<ObjectPreview> {
     return readObjectPreview(this.request.bind(this), key, undefined, signal)
   }
@@ -243,7 +245,16 @@ export class VaultClient extends VaultTransport {
   }
 
   async restoreObject(key: string): Promise<void> {
-    await this.json(`/files/${encodeKey(key)}/restore`, { method: 'POST' })
+    const response = await this.request(`/files/${encodeKey(key)}/restore`, { method: 'POST' })
+    const unconfirmed = '恢复响应未确认，请先核对对象当前状态。'
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch {
+      throw new Error(unconfirmed)
+    }
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      !('status' in payload) || payload.status !== 'restored') throw new Error(unconfirmed)
   }
 
   presignObject(key: string, operation: 'get' | 'put', expires: number): Promise<PresignedLink> {

@@ -73,6 +73,7 @@ describe('VaultClient object management APIs', () => {
       if (path.includes('/presign?')) return jsonResponse({ url: 'https://vault/signed', expires: '2026-01-01T00:00:00Z' })
       if (path.includes('/legal-hold?') && init?.method === 'DELETE') return new Response(null, { status: 204 })
       if (path.includes('/legal-hold?')) return jsonResponse({ error: { code: 'NotFound', message: 'missing' } }, 404)
+      if (path.endsWith('/restore')) return jsonResponse({ status: 'restored' })
       return jsonResponse({ status: 'ok' })
     })
     const client = new VaultClient('/v1', () => 'token', fetcher as typeof fetch)
@@ -90,3 +91,28 @@ describe('VaultClient object management APIs', () => {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
+
+describe('strict restore acknowledgments', () => {
+  it.each([null, true, 'restored', [], {}, { status: 'ok' }, { status: 'Restored' }, { status: true }])(
+    'rejects malformed successful acknowledgment %j without retrying', async (payload) => {
+      const fetcher = vi.fn<typeof fetch>(async () => jsonResponse(payload))
+      const client = new VaultClient('/v1', () => 'token', fetcher)
+      await expect(client.restoreObject('literal/%2F+?#')).rejects.toThrow('恢复响应未确认，请先核对对象当前状态。')
+      expect(fetcher).toHaveBeenCalledExactlyOnceWith('/v1/files/literal/%252F%2B%3F%23/restore', expect.objectContaining({ method: 'POST' }))
+    },
+  )
+
+  it.each(['<html>synthetic-secret</html>', '{"status":"synthetic-secret"', ''])('hides unsuccessful JSON parsing diagnostics (%j)', async (body) => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(body, { status: 200 }))
+    const client = new VaultClient('/v1', () => 'token', fetcher)
+    await expect(client.restoreObject('one')).rejects.toThrow(/^恢复响应未确认，请先核对对象当前状态。$/)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves concrete HTTP errors before acknowledgment parsing', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => jsonResponse({ error: { code: 'QuotaExceeded', message: 'quota exceeded' } }, 507))
+    const client = new VaultClient('/v1', () => 'token', fetcher)
+    await expect(client.restoreObject('one')).rejects.toMatchObject({ status: 507, code: 'QuotaExceeded', message: 'quota exceeded' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+})

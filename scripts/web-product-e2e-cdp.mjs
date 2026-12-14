@@ -58,6 +58,7 @@ function capturesOriginalResponse(request, status) {
   if (status === 204 || status < 200 || status > 206 || request.method === 'HEAD') return false
   const url = new URL(request.url)
   if (url.pathname === '/v1/shares') return request.method === 'POST'
+  if (url.pathname.startsWith('/v1/file-content/')) return request.method === 'PUT'
   if (!url.pathname.startsWith('/v1/files/')) return false
   return request.method === 'PUT' || url.searchParams.get('representation') === 'content'
 }

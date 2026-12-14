@@ -3,7 +3,9 @@ import { VaultClient } from '../../api/vault'
 import { createFileCommands } from './fileCommands'
 
 function client(base: string, token: string): { client: VaultClient; fetcher: ReturnType<typeof vi.fn<typeof fetch>> } {
-  const fetcher = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }))
+  const fetcher = vi.fn<typeof fetch>(async (input) => Response.json(
+    String(input).endsWith('/restore') ? { status: 'restored' } : {},
+  ))
   return { client: new VaultClient(base, () => token, fetcher), fetcher }
 }
 
@@ -13,13 +15,13 @@ describe('page-scoped file commands', () => {
     const commands = createFileCommands(target.client)
     await commands.createFolder('docs/')
     await commands.removeFolder('docs/')
-    await commands.removeFile('docs/a b.txt')
+    await commands.removeFile('docs/a%2F ?#/tags')
     await commands.restoreFile('docs/a b.txt')
 
     expect(target.fetcher.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
       ['/v1/folders/docs/', 'POST'],
       ['/v1/folders/docs/', 'DELETE'],
-      ['/v1/files/docs/a%20b.txt', 'DELETE'],
+      ['/v1/file-content/docs/a%252F%20%3F%23/tags', 'DELETE'],
       ['/v1/files/docs/a%20b.txt/restore', 'POST'],
     ])
     expect(target.fetcher.mock.calls[0][1]?.body).toBeUndefined()
@@ -39,7 +41,7 @@ describe('page-scoped file commands', () => {
 
     expect(old.fetcher).toHaveBeenCalledTimes(1)
     expect(current.fetcher).toHaveBeenCalledTimes(1)
-    expect(old.fetcher.mock.calls[0][0]).toBe('/old/v1/files/old.txt')
-    expect(current.fetcher.mock.calls[0][0]).toBe('/new/v1/files/new.txt')
+    expect(old.fetcher.mock.calls[0][0]).toBe('/old/v1/file-content/old.txt')
+    expect(current.fetcher.mock.calls[0][0]).toBe('/new/v1/file-content/new.txt')
   })
 })

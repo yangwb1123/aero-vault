@@ -14,6 +14,7 @@ import './overview.css'
 import './share.css'
 import './find.css'
 import './metadata.css'
+import './batch.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

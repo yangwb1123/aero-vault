@@ -6,6 +6,7 @@ import { PageError, PageLoading } from '../../components/Page'
 import { useResource } from '../../hooks/useResource'
 import { PreviewPanel } from './PreviewPanel'
 import { useVersionDownload } from './useVersionDownload'
+import { VersionComparePanel } from './VersionComparePanel'
 
 export function VersionsPanel({ client, objectKey }: { client: VaultClient; objectKey: string }): React.ReactElement {
   const [selected, setSelected] = React.useState<{ client: VaultClient; objectKey: string; versionID: string }>()
@@ -30,6 +31,7 @@ export function VersionsPanel({ client, objectKey }: { client: VaultClient; obje
         <div className="access-actions"><IrisButton size="sm" variant="outline" onClick={() => setSelected(undefined)}>关闭版本预览</IrisButton></div>
         <PreviewPanel key={versionID} client={client} objectKey={objectKey} versionID={versionID} />
       </div> : null}
+      <VersionComparePanel client={client} objectKey={objectKey} versions={resource.data ?? []} onCompareStart={() => setSelected(undefined)} />
     </div>
   )
 }

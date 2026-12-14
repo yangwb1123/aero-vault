@@ -73,7 +73,10 @@ function button(container: HTMLElement, label: string): HTMLButtonElement {
   return found!
 }
 async function settle(): Promise<void> {
-  await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)) })
+  await act(async () => {
+    await vi.dynamicImportSettled()
+    await new Promise((resolve) => window.setTimeout(resolve, 0))
+  })
 }
 async function click(element: HTMLElement): Promise<void> {
   await act(async () => { element.click(); await Promise.resolve() })

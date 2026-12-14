@@ -16,13 +16,15 @@ export function BatchToolbar({ keys, busy, clear, applyTags, remove }: {
       <div className="batch-toolbar">
         <IrisInput value={tagKey} placeholder="标签键" disabled={busy} onChange={(event) => setTagKey(event.target.value)} />
         <IrisInput value={tagValue} placeholder="标签值" disabled={busy} onChange={(event) => setTagValue(event.target.value)} />
-        <IrisButton variant="outline" disabled={busy || !tagKey.trim()} onClick={() => void applyTags(tagKey.trim(), tagValue)}>替换标签</IrisButton>
-        <IrisButton variant="outline" className="text-danger" disabled={busy} onClick={() => {
-          if (window.confirm(`将选中的 ${keys.length} 个对象移入回收站？`)) void remove()
-        }}>批量删除</IrisButton>
+        <IrisButton variant="outline" disabled={busy || !tagKey.trim()} onClick={() => void applyTags(tagKey, tagValue)}>替换标签</IrisButton>
+        <IrisButton variant="outline" className="text-danger" disabled={busy} onClick={() => void remove()}>批量删除</IrisButton>
         <IrisButton variant="ghost" disabled={busy} onClick={clear}>取消选择</IrisButton>
       </div>
       <p className="muted">批量标签会用当前键值替换所选对象的完整标签集合。</p>
+      <details className="batch-selection">
+        <summary>查看已选择的 {keys.length} 个完整 Key</summary>
+        <ul className="batch-selected-keys">{keys.map((key) => <li key={key}><code>{key}</code></li>)}</ul>
+      </details>
     </IrisCard>
   )
 }

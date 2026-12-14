@@ -9,6 +9,9 @@ import type { VaultClient } from '../../api/vault'
 import { useFileUpload } from './useFileUpload'
 import { uploadKey } from './uploadKey'
 import { UploadTaskList } from './UploadTaskList'
+import { UploadConflictNotice } from './UploadConflictNotice'
+import { FolderUploadPicker } from './FolderUploadPicker'
+import { MAX_UPLOAD_FILES } from './folderUploadSelection'
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -39,12 +42,14 @@ export function UploadPanel({ client, initialPrefix, onUploaded }: {
         </div>
         <div className="upload-step">
           <h3>2. 选择文件</h3>
-          <IrisFileUpload multiple maxFiles={20} value={upload.files} disabled={upload.busy}
-            label="点击选择或将文件拖到这里（最多 20 个）" onValueChange={(files) => upload.change({ files })}
+          <IrisFileUpload multiple maxFiles={MAX_UPLOAD_FILES} value={upload.files} disabled={upload.busy}
+            label={`点击选择或将文件拖到这里（最多 ${MAX_UPLOAD_FILES} 个）`} onValueChange={(files) => upload.change({ files })}
             onReject={() => upload.change({ message: { tone: 'danger', text: '部分文件超过数量限制或不符合上传条件。' } })} />
+          <FolderUploadPicker disabled={upload.busy} scopeToken={upload.selectionScope} onSelect={upload.addFolder} />
         </div>
         <div className="upload-step">
           <h3>3. 上传并查看结果</h3>
+          <UploadConflictNotice conflicts={upload.conflicts} />
           <div className="upload-feedback" role="status" aria-live="polite" aria-atomic="true">
             {upload.busy ? <div className="upload-progress">
               <p>{upload.stopping ? '正在停止上传' : '正在上传'}；已确认完成 {upload.completed}/{upload.total} 个文件。</p>
@@ -53,12 +58,13 @@ export function UploadPanel({ client, initialPrefix, onUploaded }: {
             {upload.message ? <IrisAlert tone={upload.message.tone}>{upload.message.text}</IrisAlert> : null}
           </div>
           <div className="access-actions upload-actions">
-            <IrisButton disabled={upload.files.length === 0 || upload.busy} loading={upload.busy} onClick={() => void upload.upload()}>{upload.files.length ? `上传 ${upload.files.length} 个文件` : '上传文件'}</IrisButton>
+            <IrisButton disabled={upload.files.length === 0 || upload.busy || upload.bulkBlocked} loading={upload.busy} onClick={() => void upload.upload()}>{upload.files.length ? `上传 ${upload.files.length} 个文件` : '上传文件'}</IrisButton>
             {upload.busy ? <IrisButton variant="outline" disabled={upload.stopping} onClick={upload.cancel}>取消上传</IrisButton> : null}
           </div>
           {upload.tasks.some((task) => task.state === 'unknown') ? <p className="muted upload-hint">有上传结果未确认的任务。使用上传或重试前请先核对文件列表；不会自动重试这些任务。</p> : null}
         </div>
-        <UploadTaskList tasks={upload.tasks} busy={upload.busy} retry={(id) => void upload.retryTask(id)} remove={upload.removeTask} />
+        <UploadTaskList tasks={upload.tasks} busy={upload.busy} blockedTaskIDs={upload.blockedTaskIDs}
+          retry={(id) => void upload.retryTask(id)} remove={upload.removeTask} />
       </div>
     </IrisCard>
   )

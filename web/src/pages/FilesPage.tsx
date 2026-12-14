@@ -8,18 +8,22 @@ import { useObjectDownload } from '../hooks/useObjectDownload'
 import { useFolderPagination } from '../hooks/useFolderPagination'
 import { useResource } from '../hooks/useResource'
 import { BatchToolbar } from './files/BatchToolbar'
+import { BatchResultsPanel } from './files/BatchResultsPanel'
 import { createFileCommands } from './files/fileCommands'
 import { FileDownloadNotice } from './files/FileDownloadNotice'
 import { FileFindPanel } from './files/FileFindPanel'
+import { FileQuickPreview } from './files/FileQuickPreview'
 import { FileSharePanel } from './files/FileSharePanel'
 import { FileTable } from './files/FileTable'
 import { FolderBrowser } from './files/FolderBrowser'
+import { defaultFileFilter, filterLoadedFiles, isFileFilterActive, type FileFilter } from './files/fileFilter'
 import { defaultFileLocation, type FileLocation } from './files/fileLocation'
 import { normalizeFolderPath } from './files/folderPath'
 import { isLiteralDirectFile } from './files/literalFolderPath'
 import { RecycleToolbar } from './files/RecycleToolbar'
-import { restoreSelection, restoreSelectionMessage } from './files/restoreSelection'
 import { UploadPanel } from './files/UploadPanel'
+import { useBatchActions } from './files/useBatchActions'
+import type { FileSortMode } from './files/fileSort'
 
 interface FileContinuation {
   client: VaultClient
@@ -44,6 +48,7 @@ type FilesPageProps = {
 }
 type FileScope = ReturnType<typeof useFileScope>
 type FileListing = ReturnType<typeof useFileListing>
+type FileSelection = ReturnType<typeof useFileSelection>
 type FileOperations = ReturnType<typeof useFileOperations>
 type FileNavigation = ReturnType<typeof useFileLocation>
 
@@ -67,6 +72,9 @@ function useFileLocation({ location, onLocationChange }: FilesPageProps) {
 }
 
 function useFileScope(client: VaultClient, scopeKey: string) {
+  const scopeToken = React.useMemo(() => ({}), [client, scopeKey])
+  const [sort, setSort] = React.useState<{ token: object; mode: FileSortMode }>({ token: scopeToken, mode: 'server' })
+  const [filter, setFilter] = React.useState({ token: scopeToken, value: defaultFileFilter })
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [shareTarget, setShareTarget] = React.useState<{ client: VaultClient; scopeKey: string; object: VaultObject }>()
   const [actionBusy, setBusy] = React.useState('')
@@ -77,28 +85,33 @@ function useFileScope(client: VaultClient, scopeKey: string) {
   const fileScopeRef = React.useRef({ client, scopeKey })
   const fileRequestRef = React.useRef(0)
   const actionRequestRef = React.useRef(0)
-  const restoreBusyRef = React.useRef(false)
   React.useLayoutEffect(() => {
     if (fileScopeRef.current.client === client && fileScopeRef.current.scopeKey === scopeKey) return
     fileScopeRef.current = { client, scopeKey }
     actionRequestRef.current += 1
     fileRequestRef.current += 1
     loadingMoreRef.current = false
-    restoreBusyRef.current = false
     setContinuation(undefined)
     setLoadingMore(false)
     setSelected(new Set())
     setShareTarget(undefined)
     setBusy('')
     setMessage(undefined)
-  }, [client, scopeKey])
+    setSort({ token: scopeToken, mode: 'server' })
+    setFilter({ token: scopeToken, value: defaultFileFilter })
+  }, [client, scopeKey, scopeToken])
   React.useEffect(() => () => {
     fileRequestRef.current += 1
     actionRequestRef.current += 1
   }, [])
-  return { client, scopeKey, selected, setSelected, shareTarget, setShareTarget, actionBusy, setBusy,
+  const sortMode: FileSortMode = sort.token === scopeToken ? sort.mode : 'server'
+  const changeSort = (mode: FileSortMode) => setSort({ token: scopeToken, mode })
+  const filterValue = filter.token === scopeToken ? filter.value : defaultFileFilter
+  const changeFilter = (value: FileFilter) => setFilter({ token: scopeToken, value })
+  return { client, scopeKey, scopeToken, sortMode, changeSort, filterValue, changeFilter,
+    selected, setSelected, shareTarget, setShareTarget, actionBusy, setBusy,
     message, setMessage, continuation, setContinuation, loadingMore, setLoadingMore, loadingMoreRef,
-    fileScopeRef, fileRequestRef, actionRequestRef, restoreBusyRef }
+    fileScopeRef, fileRequestRef, actionRequestRef }
 }
 
 function useFileListing(client: VaultClient, location: FileLocation, scope: FileScope) {
@@ -119,12 +132,12 @@ function useFileListing(client: VaultClient, location: FileLocation, scope: File
   const scopedContinuation = continuation?.client === client && continuation.scopeKey === scopeKey
     ? continuation
     : undefined
-  const displayedPage = currentData ? {
+  const displayedPage = React.useMemo(() => currentData ? {
     ...currentData.files,
     objects: [...currentData.files.objects, ...(scopedContinuation?.objects ?? [])],
     next_marker: scopedContinuation ? scopedContinuation.nextMarker : currentData.files.next_marker,
     has_more: scopedContinuation?.hasMore ?? currentData.files.has_more,
-  } : undefined
+  } : undefined, [currentData, scopedContinuation])
   const reloadFiles = () => {
     scope.fileRequestRef.current += 1
     scope.loadingMoreRef.current = false
@@ -199,84 +212,56 @@ async function runFileAction(scope: FileScope, reloadFiles: () => void, label: s
   }
 }
 
-async function batchDeleteFiles(scope: FileScope, reloadFiles: () => void) {
-  const keys = [...scope.selected]
-  const isCurrent = beginFileAction(scope)
-  scope.setBusy('batch-delete'); scope.setMessage(undefined)
-  try {
-    const results = await scope.client.batchDeleteFiles(keys)
-    if (!isCurrent()) return
-    const failed = results.filter((result) => !result.deleted)
-    scope.setSelected(new Set(failed.map((result) => result.key)))
-    scope.setMessage(batchMessage(keys.length, failed.length, '删除'))
-    reloadFiles()
-  } catch (reason) {
-    if (isCurrent()) scope.setMessage({ tone: 'danger', text: reason instanceof Error ? reason.message : '批量删除失败' })
-  } finally {
-    if (isCurrent()) scope.setBusy('')
-  }
+const emptyLoadedFiles: readonly VaultObject[] = []
+
+function keepVisibleKeys(keys: ReadonlySet<string>, visible: ReadonlySet<string>): Set<string> {
+  return new Set([...keys].filter((key) => visible.has(key)))
 }
 
-async function batchRestoreFiles(scope: FileScope, listing: FileListing, deleted: boolean, busy: string) {
-  if (!deleted || !scope.selected.size || fileListBusy(busy, listing.resource.loading) || scope.restoreBusyRef.current) return
-  const keys = [...scope.selected]
-  const isCurrent = beginFileAction(scope)
-  scope.restoreBusyRef.current = true
-  scope.setBusy('batch-restore'); scope.setMessage(undefined)
-  try {
-    const results = await restoreSelection(scope.client, keys, isCurrent)
-    if (!isCurrent()) return
-    scope.setSelected(new Set(results.filter((result) => !result.restored).map((result) => result.key)))
-    scope.setMessage(restoreSelectionMessage(results))
-    listing.reloadFiles()
-  } catch (reason) {
-    if (isCurrent()) scope.setMessage({ tone: 'danger', text: reason instanceof Error ? reason.message : '批量恢复失败' })
-  } finally {
-    if (isCurrent()) {
-      scope.restoreBusyRef.current = false
-      scope.setBusy('')
-    }
+function useFileSelection(scope: FileScope, loadedFiles: readonly VaultObject[] = emptyLoadedFiles) {
+  const { filterValue } = scope
+  const filtering = isFileFilterActive(filterValue)
+  const visibleObjects = React.useMemo(() => filterLoadedFiles(loadedFiles, filterValue), [loadedFiles, filterValue])
+  const selectableKeys = React.useMemo(() => filtering ? new Set(visibleObjects.map((item) => item.key)) : undefined,
+    [filtering, visibleObjects])
+  const selected = selectableKeys ? keepVisibleKeys(scope.selected, selectableKeys) : scope.selected
+  const setSelected: typeof scope.setSelected = (update) => scope.setSelected((previous) => {
+    const current = selectableKeys ? keepVisibleKeys(previous, selectableKeys) : previous
+    const next = typeof update === 'function' ? update(current) : update
+    return selectableKeys ? keepVisibleKeys(next, selectableKeys) : next
+  })
+  const changeFilter = (filter: FileFilter) => {
+    const nextKeys = new Set(filterLoadedFiles(loadedFiles, filter).map((item) => item.key))
+    setSelected((current) => keepVisibleKeys(current, nextKeys))
+    scope.changeFilter(filter)
   }
-}
-
-async function batchTagFiles(scope: FileScope, reloadFiles: () => void, tagKey: string, tagValue: string) {
-  const keys = [...scope.selected]
-  const isCurrent = beginFileAction(scope)
-  scope.setBusy('batch-tag'); scope.setMessage(undefined)
-  try {
-    const results = await scope.client.batchTagFiles(keys, { [tagKey]: tagValue })
-    if (!isCurrent()) return
-    const failed = results.filter((result) => result.error)
-    scope.setSelected(new Set(failed.map((result) => result.key)))
-    scope.setMessage(batchMessage(keys.length, failed.length, '设置标签'))
-    reloadFiles()
-  } catch (reason) {
-    if (isCurrent()) scope.setMessage({ tone: 'danger', text: reason instanceof Error ? reason.message : '批量标签失败' })
-  } finally {
-    if (isCurrent()) scope.setBusy('')
-  }
-}
-
-function useFileOperations(scope: FileScope, listing: FileListing, location: FileLocation) {
-  const { client, scopeKey } = scope
-  const commands = React.useMemo(() => createFileCommands(client), [client])
-  const fileDownload = useObjectDownload(client, scopeKey)
-  const busy = scope.actionBusy || (fileDownload.pending ? 'download' : '')
-  const select = (keys: string[], checked: boolean) => scope.setSelected((current) => {
+  const select = (keys: string[], checked: boolean) => setSelected((current) => {
     const next = new Set(current)
     keys.forEach((key) => checked ? next.add(key) : next.delete(key))
     return next
   })
+  return { visibleObjects, selectableKeys, selected, setSelected, changeFilter, select }
+}
+
+function useFileOperations(scope: FileScope, listing: FileListing, location: FileLocation, selection: FileSelection) {
+  const { client, scopeKey } = scope
+  const commands = React.useMemo(() => createFileCommands(client), [client])
+  const fileDownload = useObjectDownload(client, scopeKey)
+  const busy = scope.actionBusy || (fileDownload.pending ? 'download' : '')
+  const batch = useBatchActions({ client, scopeKey, selected: selection.selected, deleted: location.deleted,
+    disabled: fileListBusy(busy, listing.resource.loading) || scope.loadingMore,
+    beginAction: () => beginFileAction(scope), setSelected: selection.setSelected, setBusy: scope.setBusy,
+    clearMessage: () => scope.setMessage(undefined), reload: listing.reloadFiles })
   const download = (item: VaultObject) => {
     if (location.deleted || scope.actionBusy || listing.resource.loading) return
     scope.setMessage(undefined)
     void fileDownload.download({ key: item.key })
   }
-  return { commands, fileDownload, busy, select, download,
+  return { commands, fileDownload, busy, download, batch,
     run: (label: string, action: () => Promise<void>) => runFileAction(scope, listing.reloadFiles, label, action),
-    batchDelete: () => batchDeleteFiles(scope, listing.reloadFiles),
-    batchRestore: () => batchRestoreFiles(scope, listing, location.deleted, busy),
-    batchTag: (key: string, value: string) => batchTagFiles(scope, listing.reloadFiles, key, value),
+    batchDelete: batch.remove,
+    batchRestore: batch.restore,
+    batchTag: batch.applyTags,
     loadMore: () => void loadMoreFiles(scope, location, listing, busy) }
 }
 
@@ -293,7 +278,8 @@ function FileBrowser({ client, onOpenObject, navigation }: {
 }): React.ReactElement {
   const scope = useFileScope(client, JSON.stringify([navigation.path, navigation.deleted, navigation.view]))
   const listing = useFileListing(client, navigation, scope)
-  const operations = useFileOperations(scope, listing, navigation)
+  const selection = useFileSelection(scope, listing.displayedPage?.objects)
+  const operations = useFileOperations(scope, listing, navigation, selection)
   const { shareTarget, scopeKey, message } = scope
   return (
     <section className="file-workbench">
@@ -304,10 +290,14 @@ function FileBrowser({ client, onOpenObject, navigation }: {
         close={() => scope.setShareTarget(undefined)}
       /> : null}
       {message ? <div role="status" aria-live="polite"><IrisAlert tone={message.tone}>{message.text}</IrisAlert></div> : null}
+      {operations.batch.receipt ? <BatchResultsPanel receipt={operations.batch.receipt}
+        busy={Boolean(operations.busy) || listing.resource.loading || scope.loadingMore}
+        selectableKeys={selection.selectableKeys}
+        onSelectFailed={operations.batch.selectFailed} onRefresh={listing.reloadFiles} onClose={operations.batch.close} /> : null}
       <FileDownloadNotice transfer={operations.fileDownload} />
       {listing.resource.loading ? <PageLoading /> : null}
       {listing.resource.error ? <PageError error={listing.resource.error} retry={listing.reloadFiles} /> : null}
-      <FileRows scope={scope} listing={listing} operations={operations} navigation={navigation} open={onOpenObject} />
+      <FileRows scope={scope} listing={listing} operations={operations} selection={selection} navigation={navigation} open={onOpenObject} />
     </section>
   )
 }
@@ -344,15 +334,36 @@ function FileLocationControls({ client, navigation, reload, busy }: {
   </>
 }
 
-function FileRows({ scope, listing, operations, navigation, open }: {
-  scope: FileScope; listing: FileListing; operations: FileOperations; navigation: FileNavigation
+function useQuickPreview(scopeToken: object, visibleObjects: readonly VaultObject[], enabled: boolean) {
+  const [target, setTarget] = React.useState<{ scopeToken: object; key: string; trigger: HTMLElement }>()
+  const active = enabled && target?.scopeToken === scopeToken && visibleObjects.some((object) => object.key === target.key)
+    ? target : undefined
+  React.useLayoutEffect(() => {
+    if (!active && target) setTarget(undefined)
+  }, [active, target])
+  return {
+    activeKey: active?.key,
+    open: (key: string, trigger: HTMLElement) => setTarget({ scopeToken, key, trigger }),
+    close: () => {
+      setTarget(undefined)
+      if (active?.trigger.isConnected) active.trigger.focus()
+    },
+  }
+}
+
+function FileRows({ scope, listing, operations, selection, navigation, open }: {
+  scope: FileScope; listing: FileListing; operations: FileOperations; selection: FileSelection; navigation: FileNavigation
   open(key: string, deleted: boolean): void
 }): React.ReactElement | null {
   const { currentData, displayedPage, folderPaging, resource, reloadFiles } = listing
-  if (!currentData || !displayedPage) return null
-  const { busy, commands, run, select, download, batchRestore, batchDelete, batchTag, loadMore } = operations
-  const { selected, setSelected, loadingMore, setShareTarget, client, scopeKey } = scope
+  const { busy, commands, run, download, batchRestore, batchDelete, batchTag, loadMore } = operations
+  const { selected, setSelected, select, visibleObjects, changeFilter } = selection
+  const { loadingMore, setShareTarget, client, scopeKey } = scope
   const { deleted, view, path, navigate } = navigation
+  const preview = useQuickPreview(scope.scopeToken, visibleObjects, Boolean(displayedPage) && !deleted)
+  if (!currentData || !displayedPage) return null
+  const previewPanel = preview.activeKey === undefined ? undefined
+    : <FileQuickPreview key={preview.activeKey} client={client} objectKey={preview.activeKey} close={preview.close} />
   return <div className="files-stack">
     {folderPaging.listing ? <FolderBrowser
       listing={folderPaging.listing} path={path} allowRecursiveDelete={view === 'all'}
@@ -360,9 +371,16 @@ function FileRows({ scope, listing, operations, navigation, open }: {
       navigate={navigate} create={(path) => run(`folder-create:${path}`, () => commands.createFolder(path))}
       remove={(path) => run(`folder-delete:${path}`, () => commands.removeFolder(path))}
     /> : null}
-    {deleted ? <RecycleToolbar count={selected.size} busy={Boolean(busy) || resource.loading} clear={() => setSelected(new Set())} restore={batchRestore} />
-      : <BatchToolbar keys={[...selected]} busy={Boolean(busy)} clear={() => setSelected(new Set())} applyTags={batchTag} remove={batchDelete} />}
-    <FileTable page={displayedPage} deleted={deleted} selected={selected} busy={Boolean(busy) || resource.loading} loadingMore={loadingMore} select={select} open={(key) => open(key, deleted)} download={download} share={(object) => setShareTarget({ client, scopeKey, object })} remove={(key) => void run(`delete:${key}`, () => commands.removeFile(key))} restore={(key) => void run(`restore:${key}`, () => commands.restoreFile(key))} loadMore={loadMore} reload={reloadFiles} />
+    {deleted ? <RecycleToolbar keys={[...selected]} busy={Boolean(busy) || resource.loading || loadingMore} clear={() => setSelected(new Set())} restore={batchRestore} />
+      : <BatchToolbar keys={[...selected]} busy={Boolean(busy) || resource.loading || loadingMore} clear={() => setSelected(new Set())} applyTags={batchTag} remove={batchDelete} />}
+    <FileTable scopeToken={scope.scopeToken} sortMode={scope.sortMode} onSortChange={scope.changeSort}
+      page={displayedPage} filter={{ value: scope.filterValue, onChange: changeFilter, objects: visibleObjects }}
+      quickPreview={deleted ? undefined : { activeKey: preview.activeKey, open: preview.open, panel: previewPanel }}
+      deleted={deleted} selected={selected} busy={Boolean(busy) || resource.loading} loadingMore={loadingMore}
+      select={select} open={(key) => open(key, deleted)} download={download}
+      share={(object) => setShareTarget({ client, scopeKey, object })}
+      remove={(key) => void run(`delete:${key}`, () => commands.removeFile(key))}
+      restore={(key) => void run(`restore:${key}`, () => commands.restoreFile(key))} loadMore={loadMore} reload={reloadFiles} />
   </div>
 }
 
@@ -372,9 +390,4 @@ function filterFilePage(page: FilePage, prefix: string, deleted: boolean): FileP
     objects: page.objects.filter((item) =>
       item.content_type !== 'application/x-directory' && (deleted || isLiteralDirectFile(item.key, prefix))),
   }
-}
-
-function batchMessage(total: number, failed: number, action: string): { tone: 'success' | 'danger'; text: string } {
-  if (failed === 0) return { tone: 'success', text: `已为 ${total} 个对象完成${action}。` }
-  return { tone: 'danger', text: `${action}完成，但有 ${failed}/${total} 个对象失败；失败项仍保持选中。` }
 }

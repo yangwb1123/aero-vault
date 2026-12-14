@@ -125,19 +125,25 @@ represent a plus sign; spaces use `%20`. Do not trim whitespace or decode keys
 returned by listing responses before using them. Keys in JSON and multipart
 form fields are already literal values and should not be path-encoded.
 
-This does not change reserved suffix routing: ordinary PUT/DELETE paths ending
-in `/tags` or `/metadata` still address those subresources. GET/HEAD can select
-`representation=content` to read the full key. Leading slashes and traversal
-values remain rejected by FileService. Previously stored escaped names are not
-renamed or treated as aliases; use their exact listed key. See the
-[literal-key contract](requirements/rest-literal-key-v1.spec.md).
+Use `PUT /v1/file-content/{key}` and `DELETE /v1/file-content/{key}` for
+raw writes and deletes of the complete Key, including names such as
+`reports/tags`, `reports/acl` and `reports/metadata`. These routes use the same
+default bucket, authorization, conditional PUT checks and idempotent replay
+contract as ordinary object mutations. DELETE defaults to soft deletion and
+accepts `?hard=1` to request hard deletion.
+
+The existing `/v1/files/{key}` PUT and DELETE routes keep their legacy
+subresource dispatch. For unambiguous GET and HEAD, use `/v1/files/{key}` with
+`representation=content`. Leading slashes and traversal values remain subject
+to FileService validation. Previously stored escaped names retain their exact
+listed Key. See the [literal-key contract](requirements/rest-literal-key-v1.spec.md).
 
 ```bash
 # Upload (raw body). User metadata via X-Amz-Meta-* or X-Meta-* headers.
 curl -s -X PUT --data-binary @report.pdf \
   -H 'Content-Type: application/pdf' \
   -H 'X-Meta-team: research' \
-  "$BASE/v1/files/docs/report.pdf"
+  "$BASE/v1/file-content/docs/report.pdf"
 # -> 201 { "bucket":"default","key":"docs/report.pdf","size":…,"etag":"…", … }
 
 # Download the complete opaque Key (even when it ends in a subresource name)

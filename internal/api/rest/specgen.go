@@ -15,6 +15,7 @@ type apiRoute struct {
 	Tag            string
 	Query          []apiQueryParameter
 	Body           string // example JSON body for request, or "" for no body
+	BinaryRequest  bool   // request body is raw object bytes
 	Status         int    // success HTTP status
 	Response       string // example JSON response, or "" for empty
 	Response200    string // example 200 response when Status != 200
@@ -98,7 +99,14 @@ func (s *specBuilder) build() map[string]any {
 		} else {
 			op["security"] = []map[string]any{{"bearer": []string{}, "apiKey": []string{}}}
 		}
-		if r.Body != "" {
+		if r.BinaryRequest {
+			op["requestBody"] = map[string]any{
+				"required": true,
+				"content": map[string]any{"application/octet-stream": map[string]any{
+					"schema": map[string]any{"type": "string", "format": "binary"},
+				}},
+			}
+		} else if r.Body != "" {
 			op["requestBody"] = map[string]any{
 				"required": true,
 				"content": map[string]any{

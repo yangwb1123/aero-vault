@@ -4,6 +4,8 @@ import type { VaultClient } from '../../api/vault'
 import { createUploadIdempotencyKeyFactory, uploadKey } from './uploadKey'
 import { runUploadQueue, uploadResultMessage } from './uploadQueue'
 import { finishUploadTasks, reconcileUploadTasks, removeLocalUploadTask, selectedUploadTasks, type UploadTask } from './uploadTasks'
+import { blockedUploadTaskIDs, findUploadTargetConflicts } from './uploadConflicts'
+import { FOLDER_UPLOAD_LIMIT_MESSAGE, MAX_UPLOAD_FILES, selectFolderFiles } from './folderUploadSelection'
 
 interface UploadState {
   client: VaultClient
@@ -22,6 +24,7 @@ interface UploadState {
 interface UploadScope {
   client: VaultClient
   initialPrefix: string
+  selectionScope: object
   id: number
   active: boolean
   controller?: AbortController
@@ -34,12 +37,13 @@ function initialState(client: VaultClient, initialPrefix: string): UploadState {
 
 export function useFileUpload(client: VaultClient, initialPrefix: string, onUploaded: () => void) {
   const [state, setState] = React.useState(() => initialState(client, initialPrefix))
-  const scope = React.useRef<UploadScope>({ client, initialPrefix, id: 0, active: true })
+  const selectionScope = React.useMemo(() => ({}), [client, initialPrefix])
+  const scope = React.useRef<UploadScope>({ client, initialPrefix, selectionScope, id: 0, active: true })
   const keyFor = React.useMemo(() => createUploadIdempotencyKeyFactory(), [client])
   const sequence = React.useRef(0)
   React.useLayoutEffect(() => {
-    if (scope.current.client !== client || scope.current.initialPrefix !== initialPrefix) {
-      scope.current = { client, initialPrefix, id: scope.current.id + 1, active: true }
+    if (scope.current.selectionScope !== selectionScope) {
+      scope.current = { client, initialPrefix, selectionScope, id: scope.current.id + 1, active: true }
       setState(initialState(client, initialPrefix))
     }
     scope.current.active = true
@@ -49,28 +53,54 @@ export function useFileUpload(client: VaultClient, initialPrefix: string, onUplo
       scope.current.controller?.abort()
       scope.current.controller = undefined
     }
-  }, [client, initialPrefix])
+  }, [client, initialPrefix, selectionScope])
   const current = state.client === client && state.initialPrefix === initialPrefix ? state : initialState(client, initialPrefix)
-  const matches = () => scope.current.active && scope.current.client === client && scope.current.initialPrefix === initialPrefix
-  const change = (values: Partial<Pick<UploadState, 'prefix' | 'files' | 'message'>>) => {
-    if (matches() && !scope.current.controller) setState((previous) => {
-      if (!matches()) return previous
-      const next = { ...previous, ...values }
-      return values.files !== undefined || values.prefix !== undefined
-        ? { ...next, ...reconcileUploadTasks(previous.tasks, next.files, next.prefix, keyFor, () => ++sequence.current) } : next
-    })
-  }
+  const matches = () => scope.current.active && scope.current.selectionScope === selectionScope
+  const canEdit = () => matches() && !scope.current.controller
+  const selection = uploadSelectionActions(canEdit, setState, keyFor, () => ++sequence.current)
   const cancel = () => {
     if (!matches() || !scope.current.controller || scope.current.controller.signal.aborted) return
     setState((previous) => matches() ? { ...previous, stopping: true } : previous)
     scope.current.controller.abort()
   }
   const upload = createUploadAction(current, scope, setState, keyFor, onUploaded)
-  const removeTask = (id: number) => {
-    if (matches() && !scope.current.controller) setState((previous) => matches() && !scope.current.controller
-      ? { ...previous, ...removeLocalUploadTask(previous.tasks, previous.files, previous.prefix, keyFor, id) } : previous)
+  const conflicts = findUploadTargetConflicts(current.tasks)
+  const blockedTaskIDs = blockedUploadTaskIDs(conflicts)
+  const bulkBlocked = selectedUploadTasks(current.tasks, current.files, current.prefix, keyFor)
+    .some((task) => blockedTaskIDs.has(task.id))
+  return { ...current, ...selection, selectionScope, conflicts, blockedTaskIDs, bulkBlocked, cancel,
+    upload: () => upload(), retryTask: (id: number) => upload(id) }
+}
+
+type SelectionChange = Partial<Pick<UploadState, 'prefix' | 'files' | 'message'>>
+
+function uploadSelectionActions(canEdit: () => boolean, setState: SetState,
+  keyFor: (file: File, key: string) => string, nextID: () => number) {
+  const edit = (update: (previous: UploadState) => UploadState) => {
+    if (canEdit()) setState((previous) => canEdit() ? update(previous) : previous)
   }
-  return { ...current, change, cancel, removeTask, upload: () => upload(), retryTask: (id: number) => upload(id) }
+  const apply = (previous: UploadState, values: SelectionChange): UploadState => {
+    const next = { ...previous, ...values }
+    if (values.files === undefined && values.prefix === undefined) return next
+    return { ...next, ...reconcileUploadTasks(previous.tasks, next.files, next.prefix, keyFor, nextID) }
+  }
+  return {
+    change: (values: SelectionChange) => edit((previous) => apply(previous, values)),
+    addFolder: (incoming: ArrayLike<File>) => {
+      if (!canEdit()) return
+      // The picker resets its input after this callback. Keep a bounded snapshot for the state update.
+      const files = incoming.length > MAX_UPLOAD_FILES ? undefined : Array.from(incoming)
+      edit((previous) => {
+        const selection = files ? selectFolderFiles(previous.files, files) : { error: FOLDER_UPLOAD_LIMIT_MESSAGE }
+        return 'error' in selection
+          ? apply(previous, { message: { tone: 'danger', text: selection.error } })
+          : apply(previous, { files: selection.files, message: undefined })
+      })
+    },
+    removeTask: (id: number) => edit((previous) => ({
+      ...previous, ...removeLocalUploadTask(previous.tasks, previous.files, previous.prefix, keyFor, id),
+    })),
+  }
 }
 
 function createUploadAction(state: UploadState, scope: React.MutableRefObject<UploadScope>, setState: SetState,
@@ -80,6 +110,8 @@ function createUploadAction(state: UploadState, scope: React.MutableRefObject<Up
       : state.tasks.filter((task) => task.id === taskID && task.entry && task.state !== 'confirmed')
     if (!tasks.length || scope.current.controller || !scope.current.active ||
       scope.current.client !== state.client || scope.current.initialPrefix !== state.initialPrefix) return
+    const blocked = blockedUploadTaskIDs(findUploadTargetConflicts(state.tasks))
+    if (tasks.some((task) => blocked.has(task.id))) return
     const id = ++scope.current.id
     const controller = new AbortController()
     scope.current.controller = controller

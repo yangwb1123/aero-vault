@@ -355,3 +355,143 @@
 - 当前源 `make web-check` 通过（98 文件、802 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke` 通过。原业务浏览器与新的 15 步专项浏览器通过，真实 UI 上传、字面查找、落盘下载字节、206 预览、属性编辑、分享原 Key 和近邻隔离均验证；桌面/手机截图正常。专项报告 `/tmp/aero-vault-literal-key-pfYwza/literal-key-run-GpkFsV/report.json`，旧二进制 RED 同目录下 `literal-key-run-awLdpe/report.json` 保留。
 - 固定资源后完整 `make check` 与 `python3 cli.py accept` 通过；最终标准构建的二进制与嵌入资源 SHA256 和真实浏览器验收版本一致。JS/CSS 仍为 `index-Ds6eKlTV.js` / `index-DGEr6Jwy.css`，本轮未另改前端业务源码。详情与完整日志索引见本片 spec。
 - 本地合成 JWT + SQLite/local 验证范围不变，未验生产 OIDC、外部存储或多副本；历史编码名称不自动迁移，属性 CAS 与主包拆分仍待后续实施。无提交、推送或部署。
+
+## Web 页面按需加载 — 2026-11-15
+
+- 用户继续授权 Web 产品化；本片落实入口与业务路由按需加载、可访问加载状态和模块失败显式重试，合同见 `docs/requirements/web-page-loading-v1.spec.md`。
+- 保留既有路由、身份/权限、未保存提醒和业务请求语义；仅 Web 实现、新测试、嵌入资源与文档，无后端/SDK/迁移/依赖/配置变更，不提交推送部署。
+- 旧验收记录不作为本轮结果，本片实际交付见下。
+
+### 本轮实际交付结果
+
+- 登录、公开分享和工作台 13 个业务页面按需加载；加载状态可访问，导入失败可显式重试，普通渲染错误继续交既有边界。保留管理资格判断、路由/身份隔离和未保存编辑守卫，独立只读复核无必修问题。
+- 入口 JS 从 527,919 B 降至 362,318 B（减少 31.37%）；浏览器冷分享/概览分别下载 375,518 / 394,765 B，减少 28.87% / 25.22%。全部 JS 总量 536,638 B 略增，收益是减少首次下载；无加载延迟基准或 CSS 分割承诺。
+- 新增三文件、8 项测试；三个旧测试仅补异步加载等待，断言/输入/预算保留。`make web-check` 通过（101 文件、810 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`、`make web-smoke`、原真实业务回归和 7 步专项浏览器通过。专项验证冷入口隔离、点击后加载、一次模块故障的显式恢复、上传不重放、迟到模块不恢复旧页、分享次数不消耗与桌面/手机布局。
+- 固定资源后完整 `make check`、`python3 cli.py accept`、`git diff --check`、文件行数检查通过；最终二进制和全部嵌入资源 SHA256 与真实浏览器验收一致。入口 `index-CYYk3Z24.js`，CSS 未变；证据 `/tmp/aero-vault-web-lazy-Jd7V1e/`，专项报告 `lazy-run-nDW0zL/report.json`。早期类型与异步等待失败保留，详见本片 spec。
+- 验证范围为本地合成 JWT + SQLite/local，未验生产 OIDC、外部存储、跨部署缓存策略或网络性能基准；本轮无后端/SDK/迁移/依赖/配置变更，无提交、推送或部署。
+
+## Web 批量操作确认与结果 — 2026-11-16
+
+- 用户继续授权 Web 产品化，本片落实活动文件批量软删除/标签整组替换的完整选择确认、逐项结果与未知结果提示，合同见 `docs/requirements/web-batch-results-v1.spec.md`。
+- 仅 Web、新测试、嵌入资源和文档；保留上一轮按需加载改动与既有回收站恢复。无后端/SDK/迁移/依赖/配置变更，不提交、推送或部署。
+- 历史门禁不作为本轮通过依据，实际实现与验收见下。
+
+### 本轮实际交付结果
+
+- 批量删除/标签替换增加完整 Key 预览与确认、实际标签集合快照和整组替换提示；以同步锁阻止重复提交，逐项显示成功、服务端报告失败和结果未确认。缺项/错误回执不再误报全成功；失败选择、刷新和关闭不自动重放写请求。
+- `batchResults.ts`、`useBatchActions.ts`、`BatchResultsPanel.tsx` 分离回执校验、动作状态和呈现；目录/视图/身份与 A→B→A 代次隔离通过，恢复流程未改。新增三测试文件、40 项测试，旧断言保持；独立只读复核无剩余必修问题。
+- `make web-check` 通过（104 文件、850 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke`、原真实业务与 7 步专项浏览器通过。专项核实真实成功/Deny 混合、整组标签替换、取消零写、仅失败项再提交、真实已执行后响应丢失仍未知不重放、迟到响应不污染新范围及桌面/手机布局。报告 `/tmp/aero-vault-web-batch-5brnUk/batch-run-dJGxMB/report.json`；首轮驱动 DTO 字段误判和修正诊断保留，未复用已写数据求绿。
+- 固定产物后完整 `make check`、`python3 cli.py accept`、差异格式与文件行数检查通过；最终二进制和全部嵌入资源 SHA256 与浏览器验收一致。入口 `index-C6lHXals.js`，CSS `index-DfxBJ0Wf.css`，前一轮按需加载改动保留，详情见本片 spec。
+- 仅本地合成 JWT + SQLite/local 验证，无生产 OIDC、外部存储、多副本或批量原子性验收；无后端/SDK/迁移/依赖/配置变更，无提交、推送或部署。
+
+## Web 本地上传目标冲突检查 — 2026-11-16
+
+- 用户继续授权 Web 产品化；本片阻止本地不同文件意图对相同完整 Key 的隐式顺序覆盖，合同见 `docs/requirements/web-upload-conflicts-v1.spec.md`。
+- 限定本地任务冲突提示、发送入口守卫与移除后的重算；不作服务器已有对象或原子防覆盖承诺。保留前两轮工作、原上传身份/取消/幂等与所有旧断言，不改后端/SDK/迁移/依赖/配置，不提交推送部署。
+- 不沿用历史通过结果，本轮实际实现与验收见下。
+
+### 本轮实际交付结果
+
+- 上传冲突模型检查所有有 File 引用的未确认任务，覆盖旧前缀 failed/unknown，按完整 Key 与不同 intent 精确分组。UI 显示 Key、任务编号和大小；批量候选涉及冲突时整批零写，单项不能绕过，无冲突单项可继续；移除后保留剩余原 File/Key/幂等身份。
+- 新增三测试文件、25 项测试，原上传断言保持；`Shell.test.tsx` 仅补必要的动态模块等待，修复全量首轮过早断言，原输入/断言/timer 不变。最终 `make web-check` 通过（107 文件、875 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke`、原业务回归与 7 步专项浏览器通过。独立只读复核无必修问题。
+- 专项真实同名 A/B 零 PUT、unique C 独立发送、移除 A 后上传 B 的请求/API/Blob 字节一致；真实上传响应丢失后旧 unknown 不可被新同名任务绕过，旧重试沿用原 Key、File 和幂等键，服务端实际回放；切换 scope 不回灌旧任务。桌面/手机正常，证据 `/tmp/aero-vault-web-upload-conflicts-IFxAhi/upload-run-YvPPQd/report.json`。
+- 首轮 `make check` 因未改动 thumbnail short race 套件累计 180s 超时（当前例运行23s、栈位于测试 PNG 编码）exit 2，原记录保留。一次完整同源、同范围、同预算复跑 exit 0（thumbnail 156.941s），`python3 cli.py accept` 通过；未改 Go、旧夹具或门禁，未确定累计耗时根因。详细诊断与日志见本片 spec。
+- 最终二进制/HTML/全部资源 SHA256 与浏览器验收一致，差异格式与文件行数检查通过；入口 `index-B0wu1d9u.js`、CSS `index-gKA61_sO.css`。仅本地合成 JWT + SQLite/local 验收，不提供服务器原子防覆盖。保留前两轮工作，无后端/SDK/迁移/依赖/配置变更，无提交、推送或部署。
+
+## Web 已加载文件排序 — 2026-11-16
+
+- 用户继续授权 Web 产品化；本片增加已加载文件按完整 Key、大小、更新时间升降序，合同见 `docs/requirements/web-loaded-file-sort-v1.spec.md`。
+- 默认原顺序、选择/游标不变，切模式不请求新页；同范围刷新保留、导航/身份切换重置。仅 Web 与相关测试/资源/文档，不改后端/SDK/迁移/权限/依赖/配置，不提交推送部署。
+- 不沿用历史结果，本轮实现与实际门禁见下。
+
+### 本轮实际交付结果
+
+- 文件表增加默认原顺序与完整 Key/大小/更新时间六种升降序，始终说明仅已加载集合；异常值双向末尾、同值稳定，不改变原数组/对象、选择、批量快照、行操作目标或分页游标。父 scope 保存排序，刷新暂卸表格后仍保留；目录/视图/回收站/client 变化及 A→B→A 回默认，不持久化。
+- 新增三测试文件、39 项测试，旧断言未改；独立复核无必修。`make web-check` 通过（110 文件、914 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke`、原真实业务与 6 步排序专项通过。
+- 专项独立种入203平级+1子目录文件，真实首200/has_more、排序切换零网络、原marker单GET续页到203可见行、统一重排/默认恢复、literal Key精确下载字节、同scope刷新保留及目录ABA复位均验证。4张桌面/手机截图正常，浏览器错误/写请求为空、清理成功；报告 `/tmp/aero-vault-web-file-sort-v622qd/sort-run-lJfQRc/report.json`。
+- 固定产物后完整 `make check` 和 `python3 cli.py accept` 首轮通过，预算/范围未变，差异格式与文件行数通过；标准交付构建二进制/HTML/全部资源 SHA256 与浏览器验收一致。入口 `index-Daw8Wnr_.js`、CSS `index-DKI4ovpU.css`，详情与日志见本片 spec。
+- 仅本地合成 JWT + SQLite/local 验收，不提供全库排序或生产/外部存储验证。前轮改动全部保留，无后端/SDK/迁移/权限/依赖/配置变更，无提交、推送或部署。
+
+## Web 双版本属性与预览并排查看 — 2026-11-16
+
+- 用户继续授权 Web 产品化；本片增加两个明确 Version ID 的属性与现有受限预览并排查看，合同见 `docs/requirements/web-version-compare-v1.spec.md`。
+- 选择不预读、显式开始、左右独立状态/错误、无最新回退；比较是只读片段查看，不称全文 diff、恢复或原子快照。旧预览/下载与前轮工作保留；无后端/SDK/迁移/权限/依赖/配置变更，不提交推送部署。
+- 不沿用历史通过结果，本轮实际交付与验收见下。
+
+### 本轮实际交付结果
+
+- 对象版本页增加明确左右 Version ID 选择、显式开始、列表属性快照与独立预览；删除标记/歧义重复 ID 不可选，软删除/锁定不直接等于禁读。选中不预读、不回退最新；单侧重试保留另一侧，修改/关闭/刷新/身份或对象切换取消并隔离旧请求。旧单版本预览/下载、PreviewPanel/API/全局资源 hook 及前轮改动保留。
+- 新增三测试文件、27 项测试，旧断言未改；独立实现/文档复核完成。最终 `make web-check` 通过（113 文件、941 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke`、原 12 步真实业务回归和 5 步版本专项通过。
+- 专项独立 API 写入/复读 v1/v2/v3 和权威 ID/字节，验证显式开始的固定 ID/Range/属性、精确版本 GET 的一次注入403与单侧重试、关闭中止/迟到隔离/交换左右。比较阶段共9内容GET、0当前回退/0浏览器写入；默认内容页既有一次current-v3 GET单独记录，不称全流程零当前读取。报告 `/tmp/aero-vault-web-version-compare-ZzOAnx/version-run-DyXcd2/report.json`。
+- 首轮人工发现手机预览标题的 UUID 徽标裁切；比较区域局部换行修复后，重新完成全部 Web/原业务/专项浏览器验证，390/1440px截图和标题/徽标布局测量通过。一次原业务驱动误填未安装的浏览器路径在启动前失败，修正后新fixture通过；原日志/首轮视觉证据保留，详情见本片 spec。
+- 固定产物后完整 `make check` 和 `python3 cli.py accept` 均首跑通过，未改门禁范围/预算；标准交付构建二进制、HTML 和全部资源 SHA256 与最终浏览器验收一致。入口 `index-6544ga-V.js`、对象页 `ObjectPage-X8-cdfF4.js`、CSS `index-C1kBF6qo.css`，证据 `/tmp/aero-vault-web-version-compare-ZzOAnx/`。
+- 仅本地合成 JWT + SQLite/local 验收；单侧403为注入，未验JPEG双栏浏览器、真实OIDC/外部存储/多副本。不提供完整diff、历史tags/metadata、恢复写入或独立硬流量上限。无后端/SDK/迁移/权限/依赖/配置变更，无提交、推送或部署。
+
+## Web 对象详情下载与完整 Key 复制 — 2026-11-16
+
+- 用户继续授权 Web 产品化；补齐详情页直接下载当前文件与精确 Key 复制，合同见 `docs/requirements/web-object-read-actions-v1.spec.md`。
+- 复用既有下载 API/hook/交付反馈，不离开当前页签或保存草稿；当前下载与历史版本下载明确区分，软删除详情不提供当前下载。复制只在显式点击后写入 Clipboard API，失败提供原始 Key 手动文本。
+- 仅 Web 详情、新组件/测试、样式、嵌入资源和文档，前轮改动全部保留；不改后端/SDK/迁移/权限/共享下载 hook/API/依赖/配置/门禁，不提交推送部署。本轮实际结果见下。
+
+### 本轮实际交付结果 — 2026-11-17
+
+- `ObjectReadHeader` 补齐活动详情“下载当前文件”和通用完整 Key 复制，Header 保留当前页签/元数据草稿与既有返回守卫。原始 Key 只在显式操作时交给下载/Clipboard API；复制仅成功后提示、失败提供只读原文本；同 tick 重复、旧回调、client/Key/deleted/卸载与 A→B→A 隔离均覆盖。软删除详情不提供当前下载，原固定版本下载保持。
+- 新增三测试文件、25 项测试；旧断言/共享下载 hook/API/原预览/版本流程均保留，独立实现和文档复核无必修。最终 `make web-check` 通过（116 文件、966 项前端测试、4 项 smoke 驱动测试及类型/构建），`make build`/`make web-smoke`、原12步业务与8步详情浏览器专项通过。
+- 专项独立API权威版本/完整字节、8次当前下载请求（含精确注入403、两次取消）、2次固定历史下载与原有预览分类记录；7个实际保存文件逐字节及浏览器建议文件名核对，当前成功下载9526B。真实Clipboard owned-origin读回原Key；复制拒绝/手动原文/显式重试、真实草稿零confirm/零保存、旧200请求取消/Key往返无浏览器交付、已删对象copy/历史读取均通过。browserWrites/dialogs为0、browserFailures/cleanupErrors为空；报告 `/tmp/aero-vault-web-detail-actions-scb9IV/detail-run-oTaKqV/report.json`。
+- 手机原页签竖排问题以局部CSS修成完整标签两排；最终1440/390四图与标题/动作/页签/手动原文布局测量通过。能力检查提取降低函数复杂度后，以最终字节重新完成全部Web/业务/专项；原日志与截图保留，详情见本片spec。
+- 固定产物后完整 `make check`、`python3 cli.py accept` 均首跑通过，未改门禁范围/预算；标准交付构建的二进制/HTML/全部资源 SHA256 与最终浏览器验收一致，受保护原文件哈希一致。入口 `index-DRxdQLCU.js`、对象页 `ObjectPage-t_XFcOIr.js`、CSS `index-CgRwXLph.css`；证据 `/tmp/aero-vault-web-detail-actions-scb9IV/`。
+- 仅本地合成JWT + SQLite/local/Chrome验收；403与一次复制拒绝为精确注入，CR/LF Clipboard参数及原文本为组件测试边界，不验证任意平台剪贴板规范化。无真实OIDC/外部存储/多副本或大文件内存吞吐基准，保留Blob下载且不宣称有界流式；无提交、推送或部署。
+
+## Web 已加载文本预览内查找 — 2026-11-17
+
+- 用户继续授权 Web 产品化，本片在当前/历史/并排文本预览中增加字面查找、高亮和命中导航，合同见 `docs/requirements/web-preview-find-v1.spec.md`。
+- 只查已加载文本、操作零网络，两侧独立；最多呈现前200命中并说明上限，不将片段查找称全文搜索或读取内存上限。保留原API/Range/thumbnail/Blob、版本固定与草稿/下载/导航合同。
+- 仅Web新模型/组件/测试、文本接线、局部样式、资源和文档；前轮改动与旧测试保留，无后端/SDK/迁移/权限/依赖/配置/门禁变更，无提交推送部署。实际结果见下。
+
+### 本轮实际交付结果 — 2026-11-18
+
+- `previewMatches` 与 `TextPreview` 补齐已加载文本的字面/大小写敏感/非重叠查找、最多200处高亮与明确更多提示、循环定位和清空；IME Enter不跳转、独立关联标签、React原文/转义、范围/新正文/旧回调/ABA及双侧隔离覆盖。PreviewPanel仅添加owner与文本呈现，原API/Range/thumbnail/Blob/资源hook/版本/下载/编辑流程及旧测试保留，独立实现/文档复核无必修。
+- 新增4测试文件、36项测试；`make web-check` 通过（120文件、1002项前端测试、4项smoke驱动及类型/构建），构建/冒烟、原12步业务与7步专项通过。API权威三版本5037/5037/5036B及4096B/206前缀、原文/Unicode/字面/循环/焦点、205仅200+更多、4KiB外唯一词无命中不补读、历史/双侧/重开/Key往返与精确版本403重试均验证。30本地操作+5真实标签点击/键盘布局交互均零请求增量；仍有原4当前/8固定版本预览GET，0浏览器写入/下载，异常/清理错误为空，五图1440/390通过。
+- 新接线测试首轮Range检测方式误判、首轮浏览器将Iris内部17px文字框误当完整点击区域的失败均保留；未改客户端或降低24px目标阈值，改核对34px原生label关联/真实padding点击/Enter与焦点，冻结脚本原功能断言保持。详情见本片spec。
+- 系统Go1.27.2下两次完整 `make check` 均在旧thumbnail short race包累计180s超时：180.115/180.098s，当时用例仅1s/子例0s；源码/旧测试/Makefile/预算不改，未确定原因，不能计作通过。50/60日志与哈希保留。
+- 按 `go.mod` 声明1.26.1及CI取版本方式，临时选已安装同分支Go1.26.9（`PATH=/usr/lib/go-1.26/bin:$PATH GOTOOLCHAIN=local`，其余离线/GOMAXPROCS=4/GOFLAGS=-p=1不变），重新构建并以同一冻结脚本/新fixture通过冒烟、原业务和7步专项；再完整 `make check` 与 `python3 cli.py accept` 均exit0。thumbnail short162.612s、REST cache113.841s均在原预算；这不确认Go1.27超时根因或将其失败抹去。
+- 最终Go1.26.9标准交付构建的二进制/HTML/全部资源 SHA256 与该浏览器验收一致，受保护原文件及thumbnail全部Go/门禁文件哈希一致；最终证据 `/tmp/aero-vault-web-preview-find-rwZ9at/find-run-xTEiyQ/report.json`，完整日志根目录同上。入口 `index-C0ye2LhP.js`、对象页 `ObjectPage-Bocv8POC.js`、CSS `index-BifpkbWu.css`，最终清单 `delivery-go126.sha256`。
+- 浏览器仅合成JWT + SQLite/local/Chrome；IME/client/新正文/迟到边界属于组件回归，无系统输入法/真实OIDC/外部存储/多副本或大文件内存吞吐基准。高亮200上限不改变读取/下载/内存边界。无提交、推送或部署。
+
+## Web 文件夹上传 — 2026-11-26
+
+- 文件工作台提供“选择文件夹”。保留顶层文件夹、相对路径和原始 File，显示完整目标 Key，等待用户明确上传。普通文件和目录文件共用 20 个待上传名额。浏览器能力不足时继续使用普通文件选择，空目录不生成对象。
+- 超限或路径无效时整批拒绝本次文件夹选择并保留原队列。拒绝会触发 PUT 子资源分派的 `tags`、`acl` 和 `metadata` 文件名。相同完整 Key 的不同文件继续由原冲突检查拦截。失败重试使用原目标 Key、文件与幂等键。更换身份或目录后旧选择结果失效。
+- 本轮新增 36 项回归。`make web-check` 通过，共 123 个测试文件和 1,038 项前端测试。内嵌构建、浏览器冒烟和原业务回归通过。
+- 本地 Chrome、SQLite、文件系统及合成 JWT 专项验证原生目录选择、21 文件超限、保留文件名拒绝、四项显式写入和独立 GET/磁盘字节。两次拒绝均保留原队列，选择阶段没有请求。四次 PUT 均收到 201，下一请求在上一成功状态后发送。桌面及手机目录路径显示通过。最终报告 `/tmp/aero-vault-web-folder-upload-xvJaMh/folder-run-DiInvJ/report.json`。
+- 首轮专项用响应体完成事件判定串行，导致误报。保留原日志和夹具，新夹具按客户端实际等待的 201 响应事件核对顺序，随后通过全部专项断言。
+- Go 1.26.9 下首轮 `make check` 的缩略图 race 套件累计 180.151 秒超时，诊断栈显示 `TestEffectiveDims` 执行约 5 秒并处于 PNG 解码。普通单测与先前的三个 race 包通过。失败日志为 `/tmp/aero-vault-web-folder-upload-xvJaMh/50-make-check.log`，超时原因未确定。
+- 同一源码、工具链及预算完整复验一次，仓储 race 套件累计 300.033 秒超时。当时 `TestSetObjectMetaKeysPreservesUnpatchedKeys` 执行约 1 秒。两轮完整门禁均未通过，复验日志为 `/tmp/aero-vault-web-folder-upload-xvJaMh/60-make-check-retry.log`。
+- 单独执行原 REST 缓存与缩略图 race 目标，分别在 93.237 秒和 141.346 秒通过。`python3 cli.py accept` 通过。标准 `make build` 后的二进制、HTML 和内嵌资源哈希与浏览器实测一致，文件行数、差异格式和受保护文件哈希检查通过。独立结果与首次通过的仓储 race 记录一并保留，完整 `make check` 合入门禁仍未通过。
+
+## Web 回收站逐项恢复结果 — 2026-11-26
+
+- 回收站确认前列出完整 Key，以确认时的选择快照逐项调用现有恢复接口。结果面板列出每个 Key 的已确认成功、服务端报告失败或结果未确认。只有明确失败项保持选中，刷新列表、重新选择失败项与关闭结果都只影响界面。更换目录、视图或身份后停止尚未发送的请求。
+- Web 客户端验证恢复回执的 `status: restored`。网络错误、无效的成功响应和无法确认的服务端错误进入待核对状态。服务器报告失败与对象当前状态分别呈现。
+- 新增 49 项前端回归，最终 `make web-check` 通过 1,087 项测试。首次全量运行发现旧命令夹具用空对象模拟成功，按现有响应协议修正夹具后通过。内嵌构建、冒烟和原业务回归通过。
+- Chrome 专项验证真实 ACL 拒绝与两条恢复已生效但回执不确定的请求。逐项续发与结果查看符合断言，解除限制后仅重试明确拒绝的完整 Key。四份文件独立 GET 和本地 Blob 字节一致，桌面和手机布局通过。首轮夹具在软删除前设置 ACL，删除时被清理，原失败记录保留。通过报告 `/tmp/aero-vault-web-restore-receipt-Yk3Tuy/restore-run-VCXqqS/report.json`。
+- 本轮 Go 1.26.9 完整 `make check` 和 `python3 cli.py accept` 均通过。仓储、对账、审计、缩略图和 REST 缓存 race 分别耗时 260.429、96.058、59.956、147.496、61.208 秒，均在原预算内。标准交付构建的二进制、HTML 和内嵌资源校验和与浏览器验收一致，差异格式和文件行数检查通过。
+
+## Web 已加载文件筛选 — 2026-11-26
+
+- 文件列表和回收站按完整 Key 中的文字和文件类型组合筛选。Key 字面匹配忽略大小写。筛选和排序作用于已加载文件，保留原分页游标，零匹配时仍可手动加载更多。同范围刷新保留筛选，切换目录、视图或身份时清空。
+- 筛选隐藏的文件取消选择，清除筛选后仍需重新勾选。全选和批量提交仅使用可见选择。结果面板保留完整历史回执，筛选期间仅可重选当前可见的失败项。
+- 新增 31 项筛选模型回归和 8 项工作台回归，`make web-check` 通过 125 个文件共 1,126 项前端测试及 4 项冒烟驱动测试。内嵌构建、浏览器冒烟和现有 12 步业务回归通过。
+- 本地 Chrome、SQLite、文件系统与合成 JWT 专项通过 6 步。独立验证 201 个活动对象和 2 个回收站对象，25 次本地交互增加零请求，零匹配时手动加载恰好发送一次原游标 GET。批量确认取消后零浏览器写入。1440 和 390 像素布局通过。最终报告 `/tmp/aero-vault-web-file-filter-Euho57/filter-run-NKCdMx/report.json`。
+- 首轮检查截图时发现移动端全选文字仍固定为原标签。修正后可见标签和控件可访问名称都由选择范围决定，新增布局断言复验。修正前的 Go 检查主动停止，保留 `49-make-check-superseded.log`。
+- 最终版本在 Go 1.26.9 下的完整 `make check` 通过格式、vet、构建、普通单测和仓储、对账、审计竞态套件。缩略图竞态套件累计 180.111 秒超时，当时 `TestGenerateSourceBytesBound` 已运行约 3 秒。原预算和测试保持不变，超时原因未确定。日志 `/tmp/aero-vault-web-file-filter-Euho57/50-make-check.log`。
+- `python3 cli.py accept` 通过。恢复标准构建后的二进制、HTML 及全部内嵌资源的 25 项校验和与最终 Chrome 验收构建一致。
+- 独立执行原缩略图与 REST 缓存竞态套件，分别在 137.010 和 101.562 秒通过。CLI 工程检查、文件行数和差异格式检查通过。最终完整 `make check` 记录保留超时状态，合入门禁仍未通过。
+
+## Web 文件列表快速预览 — 2026-11-27
+
+- 活动文件列表的“预览”就地打开完整 Key 对应的内容，复用详情页的授权读取、Range、JPEG 缩略图与文本片段查找。继续排序、勾选或手动分页时，可见对象的预览保持打开。
+- 刷新、切换目录或视图、换身份、筛选隐藏目标时关闭预览并中止客户端读取。迟到响应隔离；主动关闭回到原触发按钮。回收站沿用原详情与恢复入口。
+- 新增 11 项组件集成回归，`make web-check` 通过 1,137 项前端测试。标准内嵌构建、Chrome 冒烟、原业务回归及 Go 格式、vet 和 integration 类型检查通过。
+- 本地 Chrome、SQLite、文件系统及合成 JWT 的 5 步专项通过。独立 PUT 与 GET 确认对象字节，字面 `%2F` 的预览收到 206。关闭会取消挂起的读取，释放旧响应后界面保持关闭或继续显示新目标。1440 和 390 像素布局通过。报告 `/tmp/aero-vault-web-quick-preview-FWm7QR/preview-run-4JKfw7/report.json`。
+- `python3 cli.py accept` 通过。恢复后的标准构建与专项二进制及嵌入资源校验和一致。本轮未重跑完整 `make check`。

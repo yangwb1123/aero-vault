@@ -4,6 +4,7 @@ import type { ObjectPreview } from '../../api/objects'
 import type { VaultClient } from '../../api/vault'
 import { PageError, PageLoading } from '../../components/Page'
 import { useResource } from '../../hooks/useResource'
+import { TextPreview } from './TextPreview'
 
 interface PreviewData extends ObjectPreview {
   text?: string
@@ -21,6 +22,7 @@ export function PreviewPanel({ client, objectKey, versionID }: { client: VaultCl
   }, [client, objectKey, versionID])
   const resource = useResource(load)
   React.useEffect(() => () => controller.current?.abort(), [load])
+  const textScope = React.useMemo(() => ({}), [client, objectKey, versionID, resource.data])
 
   if (resource.loading) return <PageLoading />
   if (resource.error) return <PageError error={resource.error} retry={resource.reload} />
@@ -31,7 +33,7 @@ export function PreviewPanel({ client, objectKey, versionID }: { client: VaultCl
       variant="outline"
       header={<div className="preview-heading"><strong>{versionID === undefined ? '内容预览' : '历史版本预览'}</strong><div>{versionID !== undefined ? <IrisBadge>Version ID：{versionID}</IrisBadge> : null}<IrisBadge>{preview.contentType || 'application/octet-stream'}</IrisBadge>{preview.partial ? <IrisBadge tone="warning">前 4 KiB</IrisBadge> : null}</div></div>}
     >
-      {preview.contentType.startsWith('image/') && !preview.partial ? <ImagePreview blob={preview.body} alt={objectKey} /> : preview.text !== undefined ? <pre className="object-preview-text">{preview.text || '（空文件）'}</pre> : <p className="muted">此内容类型不进行内联渲染，请使用下载操作查看完整文件。JPEG 会通过受限缩略图端点展示。</p>}
+      {preview.contentType.startsWith('image/') && !preview.partial ? <ImagePreview blob={preview.body} alt={objectKey} /> : preview.text !== undefined ? <TextPreview text={preview.text} partial={preview.partial} scopeToken={textScope} /> : <p className="muted">此内容类型不进行内联渲染，请使用下载操作查看完整文件。JPEG 会通过受限缩略图端点展示。</p>}
     </IrisCard>
   )
 }

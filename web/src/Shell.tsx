@@ -12,25 +12,27 @@ import { useAuth } from './auth/AuthProvider'
 import type { WebConfig } from './config'
 import { PageHeader } from './components/Page'
 import { PageBoundary } from './components/PageBoundary'
+import { createLazyPage } from './components/LazyPage'
 import { useSessionNavigation } from './hooks/useSessionNavigation'
 import { useResponsiveSidebar } from './hooks/useResponsiveSidebar'
 import { isManagementRoute, navigationMenus, routeKeys } from './navigation'
-import { ActivityPage } from './pages/ActivityPage'
-import { AgentPage } from './pages/AgentPage'
-import { FilesPage } from './pages/FilesPage'
 import { fileLocationRoute, parseFileLocationRoute } from './pages/files/fileLocation'
-import { AccessPage } from './pages/access/AccessPage'
-import { ChatPage } from './pages/ChatPage'
-import { BucketsPage } from './pages/buckets/BucketsPage'
-import { DepartmentsPage } from './pages/departments/DepartmentsPage'
-import { LineagePage } from './pages/LineagePage'
-import { OverviewPage } from './pages/OverviewPage'
-import { ObjectPage } from './pages/object/ObjectPage'
-import { OperationsPage } from './pages/operations/OperationsPage'
-import { SearchPage } from './pages/SearchPage'
-import { ServicesPage } from './pages/ServicesPage'
 import { objectRoute, parseObjectRoute, routeFromHash, useHashRoute, type ObjectRoute } from './router'
 import { runGuardedNavigation } from './navigationGuard'
+
+const ActivityPage = createLazyPage(() => import('./pages/ActivityPage').then((module) => ({ default: module.ActivityPage })))
+const AgentPage = createLazyPage(() => import('./pages/AgentPage').then((module) => ({ default: module.AgentPage })))
+const FilesPage = createLazyPage(() => import('./pages/FilesPage').then((module) => ({ default: module.FilesPage })))
+const AccessPage = createLazyPage(() => import('./pages/access/AccessPage').then((module) => ({ default: module.AccessPage })))
+const ChatPage = createLazyPage(() => import('./pages/ChatPage').then((module) => ({ default: module.ChatPage })))
+const BucketsPage = createLazyPage(() => import('./pages/buckets/BucketsPage').then((module) => ({ default: module.BucketsPage })))
+const DepartmentsPage = createLazyPage(() => import('./pages/departments/DepartmentsPage').then((module) => ({ default: module.DepartmentsPage })))
+const LineagePage = createLazyPage(() => import('./pages/LineagePage').then((module) => ({ default: module.LineagePage })))
+const OverviewPage = createLazyPage(() => import('./pages/OverviewPage').then((module) => ({ default: module.OverviewPage })))
+const ObjectPage = createLazyPage(() => import('./pages/object/ObjectPage').then((module) => ({ default: module.ObjectPage })))
+const OperationsPage = createLazyPage(() => import('./pages/operations/OperationsPage').then((module) => ({ default: module.OperationsPage })))
+const SearchPage = createLazyPage(() => import('./pages/SearchPage').then((module) => ({ default: module.SearchPage })))
+const ServicesPage = createLazyPage(() => import('./pages/ServicesPage').then((module) => ({ default: module.ServicesPage })))
 
 type SessionNavigation = ReturnType<typeof useSessionNavigation>
 type NavigateRoute = ReturnType<typeof useHashRoute>[1]

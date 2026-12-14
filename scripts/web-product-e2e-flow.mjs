@@ -13,6 +13,7 @@ export const sampleName = 'round03.txt'
 const key = sampleDirectory + sampleName
 const filePath = '/v1/files/' + key.split('/').map(encodeURIComponent).join('/')
 const readPath = filePath + '?representation=content'
+const writePath = '/v1/file-content/' + key.split('/').map(encodeURIComponent).join('/')
 const sharesPath = '/v1/shares?' + new URLSearchParams({ bucket: 'default', key })
 const q = JSON.stringify
 
@@ -123,7 +124,7 @@ async function uploadAndPreview(page, fixtureRoot) {
   await page.wait(`Array.from(document.querySelectorAll('button')).some(el => el.textContent.replace(/\\s+/g, ' ').trim() === '上传 1 个文件' && !el.disabled)`, 'one selected upload')
   const after = page.exchanges.length
   await click(page, '上传 1 个文件')
-  const uploaded = await page.response(after, 'PUT', filePath, 201)
+  const uploaded = await page.response(after, 'PUT', writePath, 201)
   const object = JSON.parse(await page.responseBody(uploaded))
   assert.equal(object.key, key)
   assert.equal(object.bucket, 'default')
@@ -235,7 +236,7 @@ async function toggleRecycle(page) {
 async function deleteAndRestore(page, fixtures, context) {
   let after = page.exchanges.length
   await confirmClick(page, '删除', key, `软删除 ${key}？`)
-  await page.response(after, 'DELETE', filePath, 204)
+  await page.response(after, 'DELETE', writePath, 204)
   await waitRow(page, false)
   await browserRequest(page, filePath, { method: 'HEAD', token: fixtures.privileged, status: 404 })
   await toggleRecycle(page)
@@ -287,7 +288,7 @@ async function restrictedSession(page, fixtures, context, etag) {
   await waitRow(page)
   const after = page.exchanges.length
   await confirmClick(page, '删除', key, `软删除 ${key}？`)
-  await page.response(after, 'DELETE', filePath, 403)
+  await page.response(after, 'DELETE', writePath, 403)
   await page.wait(`document.body.textContent.includes('denied') || document.body.textContent.includes('forbidden') || document.body.textContent.includes('拒绝')`, 'visible delete denial')
   await waitRow(page)
   const content = await browserRequest(page, readPath, { token: fixtures.restricted })
@@ -305,8 +306,10 @@ async function reloadLosesAuthentication(page) {
 
 function assertMutationCounts(page, share) {
   const count = (method, path) => page.exchanges.filter((item) => item.method === method && item.path === path).length
-  assert.equal(count('PUT', filePath), 1)
-  assert.equal(count('DELETE', filePath), 2, 'one allowed delete plus one denied delete, no retry')
+  assert.equal(count('PUT', writePath), 1)
+  assert.equal(count('DELETE', writePath), 2, 'one allowed delete plus one denied delete, no retry')
+  assert.equal(count('PUT', filePath), 0, 'no legacy upload fallback')
+  assert.equal(count('DELETE', filePath), 0, 'no legacy delete fallback')
   assert.equal(count('POST', filePath + '/restore'), 1)
   assert.equal(count('POST', '/v1/shares'), 1)
   assert.equal(count('DELETE', '/v1/shares/' + share.id), 1)
